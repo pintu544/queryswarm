@@ -1,0 +1,17 @@
+{
+  "name": "queryswarm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parallel SQL rewrite races verified on hidden-seed SQLite",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node scripts/seed.js",
+    "bench": "node scripts/bench-queries.js",
+    "test": "NODE_OPTIONS=--max-old-space-size=1024 node --test --test-concurrency=1",
+    "check": "node --check src/server.js && node --check src/race.js && node --check src/verify.js"
+  }
+}

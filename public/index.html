@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><title>QuerySwarm</title>
+<style>body{font-family:system-ui;background:#0b1020;color:#e8ecff;margin:0;padding:24px}button,select{padding:10px 16px;border-radius:8px}pre{background:#151b33;padding:12px;overflow:auto;border-radius:8px}.card{background:#151b33;padding:16px;margin:12px 0;border-radius:12px}.win{outline:2px solid #4ade80}</style>
+<h1>⚡ QuerySwarm</h1><p>4 open models race SQL rewrites. Only identical rows on hidden data can win. Fastest correct wins.</p>
+<select id=p></select> <button id=r>Race 4 models</button> <button id=b>Single-model baseline</button><div id=out></div>
+<script>
+let packs;fetch('/api/packs').then(r=>r.json()).then(x=>{packs=x;p.innerHTML=x.map(q=>`<option value="${q.id}">${q.title}</option>`).join('');show()});
+p.onchange=show;function show(){const q=packs.find(x=>x.id==p.value);out.innerHTML=`<div class=card><b>${q.title}</b><p>${q.description}</p><pre>${q.slowSql}</pre></div>`}
+const esc=x=>String(x??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));async function go(u){out.innerHTML='<p>Racing…</p>';const r=await fetch(u+'?pack='+p.value);const j=await r.json();if(!r.ok){out.innerHTML='<div class=card>'+esc(j.error||r.status)+'</div>';return}
+ out.innerHTML=`<div class=card>Slow median <b>${j.slowTiming.medianMs}ms</b> · rows ${j.rows} · winner <b>${j.winner||'none'}</b><pre>${JSON.stringify(j.explainBefore,null,1)}</pre></div>`+
+ j.results.map(r=>`<div class="card ${r.racer==j.winner?'win':''}"><b>${r.racer}</b> ${r.status} ${r.speedup?r.speedup+'× faster':''} ${r.timing?r.timing.medianMs+'ms':''} gen ${r.latencyMs||'-'}ms<pre>${esc(r.sql||r.reason||'')}</pre>${r.explain?`<pre>${JSON.stringify(r.explain,null,1)}</pre>`:''}</div>`).join('')+
+ `<div class=card>Receipt hash ${j.hash}</div>`}
+r.onclick=()=>go('/api/race');b.onclick=()=>go('/api/baseline');
+</script>
