@@ -30,27 +30,28 @@ GROUP BY c.id, c.name`,
     ordered: false,
   },
   {
-    id: 'not-in-null',
-    title: 'NOT IN anti-join',
+    id: 'anti-join-rescan',
+    title: 'Anti-join rescan',
     tag: 'anti-join',
-    description: 'A NULL-sensitive NOT IN over cancelled high-value orders.',
+    description: 'NOT EXISTS rescans all orders for every enterprise customer; NULL email and segment filters must survive.',
     slowSql: `SELECT c.id, c.email
 FROM customers c
 WHERE c.email IS NOT NULL
-  AND c.state IN ('CA', 'NY')
-  AND c.id NOT IN (
-    SELECT o.customer_id FROM orders o
-    WHERE o.status = 'cancelled' AND o.total_cents > 200000
-  )`,
-    referenceSql: `SELECT c.id, c.email
-FROM customers c
-WHERE c.email IS NOT NULL
+  AND c.segment = 'enterprise'
   AND c.state IN ('CA', 'NY')
   AND NOT EXISTS (
     SELECT 1 FROM orders o
     WHERE o.customer_id = c.id
       AND o.status = 'cancelled' AND o.total_cents > 200000
   )`,
+    referenceSql: `SELECT c.id, c.email
+FROM customers c
+LEFT JOIN (SELECT DISTINCT customer_id FROM orders WHERE status = 'cancelled' AND total_cents > 200000) x
+  ON x.customer_id = c.id
+WHERE c.email IS NOT NULL
+  AND c.segment = 'enterprise'
+  AND c.state IN ('CA', 'NY')
+  AND x.customer_id IS NULL`,
     ordered: false,
   },
   {
@@ -67,19 +68,22 @@ WHERE o.created_at >= '2025-01-01' AND o.created_at < '2026-01-01'`,
     ordered: false,
   },
   {
-    id: 'redundant-distinct',
-    title: 'Redundant DISTINCT join',
-    tag: 'distinct',
-    description: 'DISTINCT spends a temp tree on a join whose groups are already known.',
-    slowSql: `SELECT DISTINCT c.state, c.segment, o.status
-FROM customers c
-JOIN orders o ON o.customer_id = c.id
-WHERE o.created_at >= '2025-01-01'`,
-    referenceSql: `SELECT c.state, c.segment, o.status
-FROM customers c
-JOIN orders o ON o.customer_id = c.id
-WHERE o.created_at >= '2025-01-01'
-GROUP BY c.state, c.segment, o.status`,
+    id: 'above-avg-correlated',
+    title: 'Above-average, recomputed per row',
+    tag: 'correlated',
+    description: 'The customer average is recomputed for every paid order in the month slice.',
+    slowSql: `SELECT o.id, o.total_cents
+FROM orders o
+WHERE o.status = 'paid'
+  AND o.created_at BETWEEN '2025-06-01' AND '2025-06-30'
+  AND o.total_cents > (SELECT AVG(o2.total_cents) FROM orders o2 WHERE o2.customer_id = o.customer_id)`,
+    referenceSql: `SELECT o.id, o.total_cents
+FROM orders o
+JOIN (SELECT customer_id, AVG(total_cents) AS a FROM orders GROUP BY customer_id) x
+  ON x.customer_id = o.customer_id
+WHERE o.status = 'paid'
+  AND o.created_at BETWEEN '2025-06-01' AND '2025-06-30'
+  AND o.total_cents > x.a`,
     ordered: false,
   },
   {
@@ -101,56 +105,52 @@ GROUP BY o.id, o.total_cents`,
     ordered: false,
   },
   {
-    id: 'prefix-function',
-    title: 'Function on every SKU',
-    tag: 'function',
-    description: 'substr runs on all 150k item rows where a prefix match will do.',
-    slowSql: `SELECT i.id, i.sku, i.qty
-FROM items i
-WHERE substr(i.sku, 1, 3) = 'SKU'
-  AND i.qty >= 8
-  AND (i.discount IS NULL OR i.discount < 0.2)`,
-    referenceSql: `SELECT i.id, i.sku, i.qty
-FROM items i
-WHERE i.sku LIKE 'SKU%'
-  AND i.qty >= 8
-  AND (i.discount IS NULL OR i.discount < 0.2)`,
+    id: 'latest-order-correlated',
+    title: 'Latest order per customer',
+    tag: 'correlated',
+    description: 'MAX(created_at) rescans orders per customer; customers with no orders must keep NULL.',
+    slowSql: `SELECT c.id,
+  (SELECT MAX(o.created_at) FROM orders o WHERE o.customer_id = c.id) AS last_order
+FROM customers c
+WHERE c.segment = 'midmarket' AND c.state = 'CA'`,
+    referenceSql: `SELECT c.id, MAX(o.created_at) AS last_order
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE c.segment = 'midmarket' AND c.state = 'CA'
+GROUP BY c.id`,
     ordered: false,
   },
   {
-    id: 'nested-in',
-    title: 'Nested IN membership',
+    id: 'count-threshold-correlated',
+    title: 'Count threshold per customer',
     tag: 'held-out',
-    description: 'A membership test materializes a customer set before scanning orders. Held out of the UI rotation.',
-    slowSql: `SELECT o.id, o.total_cents
-FROM orders o
-WHERE o.customer_id IN (
-  SELECT c.id FROM customers c
-  WHERE c.state IN ('CA', 'NY') AND c.credit_limit > 7000
-)
-AND o.total_cents > 50000`,
-    referenceSql: `SELECT o.id, o.total_cents
-FROM orders o
-WHERE EXISTS (
-  SELECT 1 FROM customers c
-  WHERE c.id = o.customer_id
-    AND c.state IN ('CA', 'NY') AND c.credit_limit > 7000
-)
-AND o.total_cents > 50000`,
+    description: 'A correlated COUNT runs per enterprise customer in Texas. Held out of the UI rotation.',
+    slowSql: `SELECT c.id
+FROM customers c
+WHERE c.segment = 'enterprise' AND c.state = 'TX'
+  AND (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('paid', 'shipped')) > 2`,
+    referenceSql: `SELECT c.id
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+WHERE c.segment = 'enterprise' AND c.state = 'TX'
+  AND o.status IN ('paid', 'shipped')
+GROUP BY c.id
+HAVING COUNT(*) > 2`,
     ordered: false,
     heldOut: true,
   },
   {
-    id: 'union-dedupe',
-    title: 'UNION where one scan works',
+    id: 'channels-per-state',
+    title: 'Channels per state, recomputed',
     tag: 'held-out',
-    description: 'Two scans are merged and deduplicated for a single customer set. Held out of the UI rotation.',
-    slowSql: `SELECT o.customer_id FROM orders o WHERE o.status = 'paid'
-UNION
-SELECT o.customer_id FROM orders o WHERE o.status = 'shipped'`,
-    referenceSql: `SELECT DISTINCT o.customer_id
-FROM orders o
-WHERE o.status IN ('paid', 'shipped')`,
+    description: 'COUNT(DISTINCT channel) is recomputed per state over a full join. Held out of the UI rotation.',
+    slowSql: `SELECT c.state,
+  (SELECT COUNT(DISTINCT o.channel) FROM orders o JOIN customers c2 ON c2.id = o.customer_id WHERE c2.state = c.state) AS channels
+FROM (SELECT DISTINCT state FROM customers) c`,
+    referenceSql: `SELECT c.state, COUNT(DISTINCT o.channel) AS channels
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+GROUP BY c.state`,
     ordered: false,
     heldOut: true,
   },
@@ -198,18 +198,22 @@ FROM (
     ordered: false,
   },
   {
-    id: 'date-diff',
-    title: 'julianday per joined row',
+    id: 'above-channel-avg',
+    title: 'Above channel average',
     tag: 'held-out',
-    description: 'Date arithmetic runs on every customer/order pair. Held out of the UI rotation.',
-    slowSql: `SELECT COUNT(*) AS n
+    description: 'Channel average recomputed per shipped order; NULL channel rows must stay excluded. Held out of the UI rotation.',
+    slowSql: `SELECT o.id, o.total_cents
 FROM orders o
-JOIN customers c ON c.id = o.customer_id
-WHERE CAST(julianday(o.created_at) - julianday(c.created_at) AS INTEGER) > 400`,
-    referenceSql: `SELECT COUNT(*) AS n
+WHERE o.status = 'shipped'
+  AND o.created_at BETWEEN '2025-09-01' AND '2025-09-30'
+  AND o.total_cents > (SELECT AVG(o2.total_cents) FROM orders o2 WHERE o2.channel = o.channel)`,
+    referenceSql: `SELECT o.id, o.total_cents
 FROM orders o
-JOIN customers c ON c.id = o.customer_id
-WHERE o.created_at > date(c.created_at, '+400 days')`,
+JOIN (SELECT channel, AVG(total_cents) AS a FROM orders GROUP BY channel) x
+  ON x.channel = o.channel
+WHERE o.status = 'shipped'
+  AND o.created_at BETWEEN '2025-09-01' AND '2025-09-30'
+  AND o.total_cents > x.a`,
     ordered: false,
     heldOut: true,
   },

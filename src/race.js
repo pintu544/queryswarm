@@ -15,10 +15,20 @@ export async function callModel(racer,pack,{fetchImpl=fetch,apiKey=process.env.F
  if(!r.ok) throw new Error(`Fireworks ${r.status}: ${j.error?.message||'error'}`);
  return {sql:extractSql(j.choices?.[0]?.message?.content||''),latencyMs:Math.round(performance.now()-t0),usage:j.usage||null,servedModel:j.model||racer.model};
 }
+const packCache=new Map();
+function packBaseline(hiddenDb,pack){
+ const hit=packCache.get(pack.id); if(hit) return hit;
+ const t0=performance.now(); const base=baselineResult(hiddenDb,pack);
+ const firstMs=Math.round((performance.now()-t0)*1000)/1000;
+ // Very slow packs: one honest sample instead of re-running for minutes.
+ const slowTiming=firstMs>2000
+  ? {medianMs:firstMs,meanMs:firstMs,minMs:firstMs,maxMs:firstMs,cvPct:0,runs:1,warmup:0,reps:1,rowCount:base.rowCount,samplesMs:[firstMs],method:'single baseline execution (pack too slow to re-time)'}
+  : timeSql(hiddenDb,pack.slowSql,{runs:3,warmup:1});
+ const entry={base,slowTiming}; packCache.set(pack.id,entry); return entry;
+}
 export async function runRace({packId,hiddenDb,racers=RACERS,call=callModel}){
  const pack=getPack(packId); if(!pack) throw new Error('unknown pack');
- const base=baselineResult(hiddenDb,pack);
- const slowTiming=timeSql(hiddenDb,pack.slowSql,{runs:3,warmup:1});
+ const {base,slowTiming}=packBaseline(hiddenDb,pack);
  const results=await Promise.all(racers.map(async racer=>{
   try{const out=await call(racer,pack);const v=verifyCandidate(hiddenDb,{sql:out.sql,pack,baseline:base});
    const timing=v.status==='correct'?timeSql(hiddenDb,v.sql):null;

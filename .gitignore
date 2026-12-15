@@ -1,3 +1,7 @@
 data/
 node_modules/
 receipt-live.json
+demo/*.png
+demo/*.mp3
+demo/slides.txt
+benchmark.json

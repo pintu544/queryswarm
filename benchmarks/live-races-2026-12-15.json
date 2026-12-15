@@ -1,0 +1,1173 @@
+[
+  {
+    "pack": "correlated-scalar",
+    "heldOut": false,
+    "rows": 224,
+    "baselineFingerprint": "f3684343530b9348",
+    "slowTiming": {
+      "medianMs": 2314.103,
+      "meanMs": 2314.103,
+      "minMs": 2314.103,
+      "maxMs": 2314.103,
+      "cvPct": 0,
+      "runs": 1,
+      "warmup": 0,
+      "reps": 1,
+      "rowCount": 224,
+      "samplesMs": [
+        2314.103
+      ],
+      "method": "single baseline execution (pack too slow to re-time)"
+    },
+    "explainBefore": [
+      {
+        "id": 2,
+        "parent": 0,
+        "detail": "SCAN c"
+      },
+      {
+        "id": 11,
+        "parent": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 1"
+      },
+      {
+        "id": 16,
+        "parent": 11,
+        "detail": "SCAN o"
+      },
+      {
+        "id": 29,
+        "parent": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 2"
+      },
+      {
+        "id": 34,
+        "parent": 29,
+        "detail": "SCAN o"
+      }
+    ],
+    "winner": "glm-cte",
+    "results": [
+      {
+        "racer": "glm-join",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "servedModel": "accounts/fireworks/models/glm-5p3-flash",
+        "strategy": "Prefer JOIN/GROUP BY rewrites, preserve NULL semantics exactly.",
+        "latencyMs": 3596,
+        "usage": {
+          "prompt_tokens": 227,
+          "completion_tokens": 75,
+          "total_tokens": 302,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT c.id, c.name,\n       COUNT(o.id) AS order_count,\n       COALESCE(SUM(o.total_cents), 0) AS order_total_cents\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE c.segment = 'enterprise' AND c.state = 'TX'\nGROUP BY c.id, c.name",
+        "columns": [
+          "id",
+          "name",
+          "order_count",
+          "order_total_cents"
+        ],
+        "rowCount": 224,
+        "fingerprint": "f3684343530b9348",
+        "preview": [
+          [
+            9,
+            "Iris Kaur",
+            2,
+            319193
+          ],
+          [
+            146,
+            "Tara Haddad",
+            3,
+            816528
+          ],
+          [
+            311,
+            "Esme Novak",
+            3,
+            1069905
+          ]
+        ],
+        "explain": [
+          {
+            "id": 7,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 15,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON o (customer_id=?)"
+          },
+          {
+            "id": 25,
+            "parent": 0,
+            "detail": "SEARCH o USING AUTOMATIC COVERING INDEX (customer_id=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 69.231,
+          "meanMs": 69.196,
+          "minMs": 68.215,
+          "maxMs": 70.251,
+          "cvPct": 1.08,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 224,
+          "samplesMs": [
+            70.251,
+            68.215,
+            68.751,
+            69.993,
+            68.557,
+            69.231,
+            69.371
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 33.43
+      },
+      {
+        "racer": "glm-cte",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "servedModel": "accounts/fireworks/models/glm-5p3-flash",
+        "strategy": "Prefer CTE/window rewrites, preserve duplicates and ties exactly.",
+        "latencyMs": 4376,
+        "usage": {
+          "prompt_tokens": 227,
+          "completion_tokens": 115,
+          "total_tokens": 342,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "WITH agg AS (\n  SELECT customer_id, COUNT(*) AS order_count, COALESCE(SUM(total_cents), 0) AS order_total_cents\n  FROM orders\n  GROUP BY customer_id\n)\nSELECT c.id, c.name, COALESCE(a.order_count, 0) AS order_count, COALESCE(a.order_total_cents, 0) AS order_total_cents\nFROM customers c\nLEFT JOIN agg a ON a.customer_id = c.id\nWHERE c.segment = 'enterprise' AND c.state = 'TX'",
+        "columns": [
+          "id",
+          "name",
+          "order_count",
+          "order_total_cents"
+        ],
+        "rowCount": 224,
+        "fingerprint": "f3684343530b9348",
+        "preview": [
+          [
+            9,
+            "Iris Kaur",
+            2,
+            319193
+          ],
+          [
+            146,
+            "Tara Haddad",
+            3,
+            816528
+          ],
+          [
+            311,
+            "Esme Novak",
+            3,
+            1069905
+          ]
+        ],
+        "explain": [
+          {
+            "id": 3,
+            "parent": 0,
+            "detail": "MATERIALIZE agg"
+          },
+          {
+            "id": 10,
+            "parent": 3,
+            "detail": "SCAN orders"
+          },
+          {
+            "id": 12,
+            "parent": 3,
+            "detail": "USE TEMP B-TREE FOR GROUP BY"
+          },
+          {
+            "id": 57,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 67,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON a (customer_id=?)"
+          },
+          {
+            "id": 78,
+            "parent": 0,
+            "detail": "SEARCH a USING AUTOMATIC COVERING INDEX (customer_id=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 52.285,
+          "meanMs": 52.665,
+          "minMs": 51.764,
+          "maxMs": 55.523,
+          "cvPct": 2.447,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 224,
+          "samplesMs": [
+            52.065,
+            52.642,
+            52.077,
+            55.523,
+            52.297,
+            51.764,
+            52.285
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 44.26
+      },
+      {
+        "racer": "deepseek-exists",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "servedModel": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "strategy": "Prefer EXISTS/range predicates over NOT IN/functions.",
+        "latencyMs": 8679,
+        "usage": {
+          "prompt_tokens": 254,
+          "completion_tokens": 758,
+          "total_tokens": 1012,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 656,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT c.id, c.name,\n  COALESCE(o.cnt, 0) AS order_count,\n  COALESCE(o.total, 0) AS order_total_cents\nFROM customers c\nLEFT JOIN (\n  SELECT customer_id, COUNT(*) AS cnt, SUM(total_cents) AS total\n  FROM orders\n  GROUP BY customer_id\n) o ON o.customer_id = c.id\nWHERE c.segment = 'enterprise' AND c.state = 'TX'",
+        "columns": [
+          "id",
+          "name",
+          "order_count",
+          "order_total_cents"
+        ],
+        "rowCount": 224,
+        "fingerprint": "f3684343530b9348",
+        "preview": [
+          [
+            9,
+            "Iris Kaur",
+            2,
+            319193
+          ],
+          [
+            146,
+            "Tara Haddad",
+            3,
+            816528
+          ],
+          [
+            311,
+            "Esme Novak",
+            3,
+            1069905
+          ]
+        ],
+        "explain": [
+          {
+            "id": 3,
+            "parent": 0,
+            "detail": "MATERIALIZE o"
+          },
+          {
+            "id": 10,
+            "parent": 3,
+            "detail": "SCAN orders"
+          },
+          {
+            "id": 12,
+            "parent": 3,
+            "detail": "USE TEMP B-TREE FOR GROUP BY"
+          },
+          {
+            "id": 55,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 65,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON o (customer_id=?)"
+          },
+          {
+            "id": 76,
+            "parent": 0,
+            "detail": "SEARCH o USING AUTOMATIC COVERING INDEX (customer_id=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 52.525,
+          "meanMs": 52.739,
+          "minMs": 51.9,
+          "maxMs": 54.952,
+          "cvPct": 1.989,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 224,
+          "samplesMs": [
+            52.525,
+            54.952,
+            52.26,
+            52.941,
+            51.914,
+            51.9,
+            52.682
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 44.06
+      },
+      {
+        "racer": "deepseek-minimal",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "servedModel": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "strategy": "Minimal edit, smallest change that removes the slow pattern.",
+        "latencyMs": 9265,
+        "usage": {
+          "prompt_tokens": 253,
+          "completion_tokens": 863,
+          "total_tokens": 1116,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 784,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT c.id, c.name,\n  COUNT(o.id) AS order_count,\n  COALESCE(SUM(o.total_cents), 0) AS order_total_cents\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE c.segment = 'enterprise' AND c.state = 'TX'\nGROUP BY c.id, c.name",
+        "columns": [
+          "id",
+          "name",
+          "order_count",
+          "order_total_cents"
+        ],
+        "rowCount": 224,
+        "fingerprint": "f3684343530b9348",
+        "preview": [
+          [
+            9,
+            "Iris Kaur",
+            2,
+            319193
+          ],
+          [
+            146,
+            "Tara Haddad",
+            3,
+            816528
+          ],
+          [
+            311,
+            "Esme Novak",
+            3,
+            1069905
+          ]
+        ],
+        "explain": [
+          {
+            "id": 7,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 15,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON o (customer_id=?)"
+          },
+          {
+            "id": 25,
+            "parent": 0,
+            "detail": "SEARCH o USING AUTOMATIC COVERING INDEX (customer_id=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 68.841,
+          "meanMs": 69.14,
+          "minMs": 68.206,
+          "maxMs": 70.501,
+          "cvPct": 1.216,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 224,
+          "samplesMs": [
+            68.841,
+            70.034,
+            68.651,
+            70.501,
+            68.206,
+            68.524,
+            69.222
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 33.62
+      }
+    ],
+    "hash": "3bf3820bcca320646686d03799da4414e66367abd2b3d1f1257ba39d2f45f788",
+    "at": "2026-12-15T08:36:45.134Z"
+  },
+  {
+    "pack": "anti-join-rescan",
+    "heldOut": false,
+    "rows": 330,
+    "baselineFingerprint": "bdd9f4f55169ec2f",
+    "slowTiming": {
+      "medianMs": 1903.704,
+      "meanMs": 1890.639,
+      "minMs": 1860.033,
+      "maxMs": 1908.179,
+      "cvPct": 1.407,
+      "runs": 3,
+      "warmup": 1,
+      "reps": 1,
+      "rowCount": 330,
+      "samplesMs": [
+        1860.033,
+        1908.179,
+        1903.704
+      ],
+      "method": "median of 3 samples after 1 warmup runs; fast queries batched to ~15ms per sample"
+    },
+    "explainBefore": [
+      {
+        "id": 2,
+        "parent": 0,
+        "detail": "SCAN c"
+      },
+      {
+        "id": 12,
+        "parent": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 1"
+      },
+      {
+        "id": 16,
+        "parent": 12,
+        "detail": "SCAN o"
+      }
+    ],
+    "winner": "deepseek-minimal",
+    "results": [
+      {
+        "racer": "glm-join",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "servedModel": "accounts/fireworks/models/glm-5p3-flash",
+        "strategy": "Prefer JOIN/GROUP BY rewrites, preserve NULL semantics exactly.",
+        "latencyMs": 2574,
+        "usage": {
+          "prompt_tokens": 228,
+          "completion_tokens": 87,
+          "total_tokens": 315,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT c.id, c.email\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.id\n AND o.status = 'cancelled'\n AND o.total_cents > 200000\nWHERE c.email IS NOT NULL\n  AND c.segment = 'enterprise'\n  AND c.state IN ('CA', 'NY')\nGROUP BY c.id, c.email\nHAVING COUNT(o.id) = 0",
+        "columns": [
+          "id",
+          "email"
+        ],
+        "rowCount": 330,
+        "fingerprint": "bdd9f4f55169ec2f",
+        "preview": [
+          [
+            81,
+            "user81@example.com"
+          ],
+          [
+            95,
+            "user95@example.com"
+          ],
+          [
+            164,
+            "user164@example.com"
+          ]
+        ],
+        "explain": [
+          {
+            "id": 7,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 18,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON o (customer_id=? AND status=?)"
+          },
+          {
+            "id": 35,
+            "parent": 0,
+            "detail": "SEARCH o USING AUTOMATIC PARTIAL COVERING INDEX (customer_id=? AND status=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 15.379,
+          "meanMs": 15.393,
+          "minMs": 15.27,
+          "maxMs": 15.542,
+          "cvPct": 0.545,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 330,
+          "samplesMs": [
+            15.441,
+            15.362,
+            15.542,
+            15.355,
+            15.27,
+            15.402,
+            15.379
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 123.79
+      },
+      {
+        "racer": "glm-cte",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "servedModel": "accounts/fireworks/models/glm-5p3-flash",
+        "strategy": "Prefer CTE/window rewrites, preserve duplicates and ties exactly.",
+        "latencyMs": 3190,
+        "usage": {
+          "prompt_tokens": 228,
+          "completion_tokens": 93,
+          "total_tokens": 321,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "WITH bad AS (\n  SELECT DISTINCT o.customer_id\n  FROM orders o\n  WHERE o.status = 'cancelled' AND o.total_cents > 200000\n)\nSELECT c.id, c.email\nFROM customers c\nLEFT JOIN bad b ON b.customer_id = c.id\nWHERE c.email IS NOT NULL\n  AND c.segment = 'enterprise'\n  AND c.state IN ('CA', 'NY')\n  AND b.customer_id IS NULL",
+        "columns": [
+          "id",
+          "email"
+        ],
+        "rowCount": 330,
+        "fingerprint": "bdd9f4f55169ec2f",
+        "preview": [
+          [
+            81,
+            "user81@example.com"
+          ],
+          [
+            95,
+            "user95@example.com"
+          ],
+          [
+            164,
+            "user164@example.com"
+          ]
+        ],
+        "explain": [
+          {
+            "id": 3,
+            "parent": 0,
+            "detail": "MATERIALIZE bad"
+          },
+          {
+            "id": 7,
+            "parent": 3,
+            "detail": "SCAN o"
+          },
+          {
+            "id": 21,
+            "parent": 3,
+            "detail": "USE TEMP B-TREE FOR DISTINCT"
+          },
+          {
+            "id": 24,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 37,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON b (customer_id=?)"
+          },
+          {
+            "id": 46,
+            "parent": 0,
+            "detail": "SEARCH b USING AUTOMATIC COVERING INDEX (customer_id=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 17.825,
+          "meanMs": 18.138,
+          "minMs": 17.69,
+          "maxMs": 19.024,
+          "cvPct": 2.803,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 330,
+          "samplesMs": [
+            18.211,
+            19.024,
+            18.62,
+            17.69,
+            17.807,
+            17.825,
+            17.792
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 106.8
+      },
+      {
+        "racer": "deepseek-exists",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "status": "error",
+        "reason": "fetch failed"
+      },
+      {
+        "racer": "deepseek-minimal",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "servedModel": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "strategy": "Minimal edit, smallest change that removes the slow pattern.",
+        "latencyMs": 5488,
+        "usage": {
+          "prompt_tokens": 255,
+          "completion_tokens": 404,
+          "total_tokens": 659,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 323,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT c.id, c.email\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.id\n AND o.status = 'cancelled'\n AND o.total_cents > 200000\nWHERE c.email IS NOT NULL\n  AND c.segment = 'enterprise'\n  AND c.state IN ('CA', 'NY')\n  AND o.id IS NULL",
+        "columns": [
+          "id",
+          "email"
+        ],
+        "rowCount": 330,
+        "fingerprint": "bdd9f4f55169ec2f",
+        "preview": [
+          [
+            81,
+            "user81@example.com"
+          ],
+          [
+            95,
+            "user95@example.com"
+          ],
+          [
+            164,
+            "user164@example.com"
+          ]
+        ],
+        "explain": [
+          {
+            "id": 3,
+            "parent": 0,
+            "detail": "SCAN c"
+          },
+          {
+            "id": 14,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON o (customer_id=? AND status=?)"
+          },
+          {
+            "id": 31,
+            "parent": 0,
+            "detail": "SEARCH o USING AUTOMATIC PARTIAL COVERING INDEX (customer_id=? AND status=?) LEFT-JOIN"
+          }
+        ],
+        "timing": {
+          "medianMs": 15.249,
+          "meanMs": 15.413,
+          "minMs": 15.154,
+          "maxMs": 15.996,
+          "cvPct": 2.298,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 330,
+          "samplesMs": [
+            15.185,
+            15.996,
+            15.252,
+            15.198,
+            15.855,
+            15.249,
+            15.154
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 124.84
+      }
+    ],
+    "hash": "073492f6a49ff818dbde8b1bfe95471c863aeb722aa29584dce429dd9661fe33",
+    "at": "2026-12-15T08:37:02.127Z"
+  },
+  {
+    "pack": "above-avg-correlated",
+    "heldOut": false,
+    "rows": 507,
+    "baselineFingerprint": "fa86a6e11a5e2d6b",
+    "slowTiming": {
+      "medianMs": 5567.995,
+      "meanMs": 5567.995,
+      "minMs": 5567.995,
+      "maxMs": 5567.995,
+      "cvPct": 0,
+      "runs": 1,
+      "warmup": 0,
+      "reps": 1,
+      "rowCount": 507,
+      "samplesMs": [
+        5567.995
+      ],
+      "method": "single baseline execution (pack too slow to re-time)"
+    },
+    "explainBefore": [
+      {
+        "id": 2,
+        "parent": 0,
+        "detail": "SCAN o"
+      },
+      {
+        "id": 11,
+        "parent": 0,
+        "detail": "CORRELATED SCALAR SUBQUERY 1"
+      },
+      {
+        "id": 16,
+        "parent": 11,
+        "detail": "SCAN o2"
+      }
+    ],
+    "winner": "glm-join",
+    "results": [
+      {
+        "racer": "glm-join",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "servedModel": "accounts/fireworks/models/glm-5p3-flash",
+        "strategy": "Prefer JOIN/GROUP BY rewrites, preserve NULL semantics exactly.",
+        "latencyMs": 3836,
+        "usage": {
+          "prompt_tokens": 222,
+          "completion_tokens": 102,
+          "total_tokens": 324,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 10,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT o.id, o.total_cents\nFROM orders o\nJOIN (SELECT customer_id, AVG(total_cents) AS avg_total\n      FROM orders\n      GROUP BY customer_id) a\n  ON a.customer_id = o.customer_id\nWHERE o.status = 'paid'\n  AND o.created_at BETWEEN '2025-06-01' AND '2025-06-30'\n  AND o.total_cents > a.avg_total",
+        "columns": [
+          "id",
+          "total_cents"
+        ],
+        "rowCount": 507,
+        "fingerprint": "fa86a6e11a5e2d6b",
+        "preview": [
+          [
+            2,
+            434513
+          ],
+          [
+            65,
+            285788
+          ],
+          [
+            368,
+            465538
+          ]
+        ],
+        "explain": [
+          {
+            "id": 2,
+            "parent": 0,
+            "detail": "CO-ROUTINE a"
+          },
+          {
+            "id": 8,
+            "parent": 2,
+            "detail": "SCAN orders"
+          },
+          {
+            "id": 10,
+            "parent": 2,
+            "detail": "USE TEMP B-TREE FOR GROUP BY"
+          },
+          {
+            "id": 48,
+            "parent": 0,
+            "detail": "SCAN o"
+          },
+          {
+            "id": 57,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON a (customer_id=?)"
+          },
+          {
+            "id": 69,
+            "parent": 0,
+            "detail": "SEARCH a USING AUTOMATIC COVERING INDEX (customer_id=?)"
+          }
+        ],
+        "timing": {
+          "medianMs": 52.172,
+          "meanMs": 52.668,
+          "minMs": 51.91,
+          "maxMs": 55.763,
+          "cvPct": 2.618,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 507,
+          "samplesMs": [
+            55.763,
+            52.172,
+            52.116,
+            51.932,
+            51.91,
+            52.338,
+            52.443
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 106.72
+      },
+      {
+        "racer": "glm-cte",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "servedModel": "accounts/fireworks/models/glm-5p3-flash",
+        "strategy": "Prefer CTE/window rewrites, preserve duplicates and ties exactly.",
+        "latencyMs": 4422,
+        "usage": {
+          "prompt_tokens": 222,
+          "completion_tokens": 100,
+          "total_tokens": 322,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 0,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "WITH avg_per_customer AS (\n  SELECT customer_id, AVG(total_cents) AS avg_total\n  FROM orders\n  GROUP BY customer_id\n)\nSELECT o.id, o.total_cents\nFROM orders o\nJOIN avg_per_customer a ON a.customer_id = o.customer_id\nWHERE o.status = 'paid'\n  AND o.created_at BETWEEN '2025-06-01' AND '2025-06-30'\n  AND o.total_cents > a.avg_total",
+        "columns": [
+          "id",
+          "total_cents"
+        ],
+        "rowCount": 507,
+        "fingerprint": "fa86a6e11a5e2d6b",
+        "preview": [
+          [
+            2,
+            434513
+          ],
+          [
+            65,
+            285788
+          ],
+          [
+            368,
+            465538
+          ]
+        ],
+        "explain": [
+          {
+            "id": 2,
+            "parent": 0,
+            "detail": "CO-ROUTINE avg_per_customer"
+          },
+          {
+            "id": 8,
+            "parent": 2,
+            "detail": "SCAN orders"
+          },
+          {
+            "id": 10,
+            "parent": 2,
+            "detail": "USE TEMP B-TREE FOR GROUP BY"
+          },
+          {
+            "id": 48,
+            "parent": 0,
+            "detail": "SCAN o"
+          },
+          {
+            "id": 57,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON a (customer_id=?)"
+          },
+          {
+            "id": 69,
+            "parent": 0,
+            "detail": "SEARCH a USING AUTOMATIC COVERING INDEX (customer_id=?)"
+          }
+        ],
+        "timing": {
+          "medianMs": 52.496,
+          "meanMs": 52.632,
+          "minMs": 52.066,
+          "maxMs": 53.821,
+          "cvPct": 1.079,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 507,
+          "samplesMs": [
+            52.496,
+            52.346,
+            52.665,
+            53.821,
+            52.7,
+            52.066,
+            52.328
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 106.07
+      },
+      {
+        "racer": "deepseek-exists",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "servedModel": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "strategy": "Prefer EXISTS/range predicates over NOT IN/functions.",
+        "latencyMs": 6251,
+        "usage": {
+          "prompt_tokens": 248,
+          "completion_tokens": 314,
+          "total_tokens": 562,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 225,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT o.id, o.total_cents\nFROM orders o\nWHERE o.status = 'paid'\n  AND o.created_at >= '2025-06-01'\n  AND o.created_at < '2025-07-01'\n  AND o.total_cents > (\n    SELECT AVG(o2.total_cents)\n    FROM orders o2\n    WHERE o2.customer_id = o.customer_id\n  )",
+        "columns": [
+          "id",
+          "total_cents"
+        ],
+        "rowCount": 507,
+        "fingerprint": "fa86a6e11a5e2d6b",
+        "preview": [
+          [
+            2,
+            434513
+          ],
+          [
+            65,
+            285788
+          ],
+          [
+            368,
+            465538
+          ]
+        ],
+        "explain": [
+          {
+            "id": 2,
+            "parent": 0,
+            "detail": "SCAN o"
+          },
+          {
+            "id": 12,
+            "parent": 0,
+            "detail": "CORRELATED SCALAR SUBQUERY 1"
+          },
+          {
+            "id": 17,
+            "parent": 12,
+            "detail": "SCAN o2"
+          }
+        ],
+        "timing": {
+          "medianMs": 5756.277,
+          "meanMs": 5722.547,
+          "minMs": 5563.172,
+          "maxMs": 5912.134,
+          "cvPct": 2.29,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 507,
+          "samplesMs": [
+            5804.725,
+            5563.172,
+            5806.251,
+            5621.67,
+            5756.277,
+            5593.596,
+            5912.134
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 0.97
+      },
+      {
+        "racer": "deepseek-minimal",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "servedModel": "accounts/fireworks/models/deepseek-v4p1-flash",
+        "strategy": "Minimal edit, smallest change that removes the slow pattern.",
+        "latencyMs": 5657,
+        "usage": {
+          "prompt_tokens": 247,
+          "completion_tokens": 294,
+          "total_tokens": 541,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "accepted_prediction_tokens": null,
+            "reasoning_tokens": 197,
+            "rejected_prediction_tokens": null
+          }
+        },
+        "status": "correct",
+        "reason": null,
+        "sql": "SELECT o.id, o.total_cents\nFROM orders o\nJOIN (\n  SELECT customer_id, AVG(total_cents) AS avg_total\n  FROM orders\n  GROUP BY customer_id\n) a ON a.customer_id = o.customer_id\nWHERE o.status = 'paid'\n  AND o.created_at BETWEEN '2025-06-01' AND '2025-06-30'\n  AND o.total_cents > a.avg_total",
+        "columns": [
+          "id",
+          "total_cents"
+        ],
+        "rowCount": 507,
+        "fingerprint": "fa86a6e11a5e2d6b",
+        "preview": [
+          [
+            2,
+            434513
+          ],
+          [
+            65,
+            285788
+          ],
+          [
+            368,
+            465538
+          ]
+        ],
+        "explain": [
+          {
+            "id": 2,
+            "parent": 0,
+            "detail": "CO-ROUTINE a"
+          },
+          {
+            "id": 8,
+            "parent": 2,
+            "detail": "SCAN orders"
+          },
+          {
+            "id": 10,
+            "parent": 2,
+            "detail": "USE TEMP B-TREE FOR GROUP BY"
+          },
+          {
+            "id": 48,
+            "parent": 0,
+            "detail": "SCAN o"
+          },
+          {
+            "id": 57,
+            "parent": 0,
+            "detail": "BLOOM FILTER ON a (customer_id=?)"
+          },
+          {
+            "id": 69,
+            "parent": 0,
+            "detail": "SEARCH a USING AUTOMATIC COVERING INDEX (customer_id=?)"
+          }
+        ],
+        "timing": {
+          "medianMs": 53.375,
+          "meanMs": 53.568,
+          "minMs": 53.048,
+          "maxMs": 54.234,
+          "cvPct": 0.806,
+          "runs": 7,
+          "warmup": 2,
+          "reps": 1,
+          "rowCount": 507,
+          "samplesMs": [
+            53.849,
+            53.375,
+            53.252,
+            54.234,
+            53.911,
+            53.048,
+            53.306
+          ],
+          "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
+        },
+        "speedup": 104.32
+      }
+    ],
+    "hash": "94dfc9270a4bb6e4c17cc9c6e606588a743585c8c8625fb0635260eef18d9558",
+    "at": "2026-12-15T08:38:16.911Z"
+  }
+]
