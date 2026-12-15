@@ -1,5 +1,7 @@
 # QuerySwarm
 
+[![test](https://github.com/pintu544/queryswarm/actions/workflows/test.yml/badge.svg)](https://github.com/pintu544/queryswarm/actions/workflows/test.yml)
+
 **Slow SQL in. Fast SQL out. Rows matched.\***
 
 Four rewrite **strategies across two models** — GLM-5.3-Flash ×2 strategies,
@@ -27,6 +29,8 @@ that single sample, recorded as `singleSampleBaseline: true` with
 `cvPct: null` (never a fake 0), and shown as "ONE SAMPLE" in the UI.
 
 Live: https://queryswarm-app.azurewebsites.net
+
+![QuerySwarm — four strategies across two models, race your own SQL](docs/screenshot-desktop.png)
 
 ## Verified results (15 Dec 2026)
 
