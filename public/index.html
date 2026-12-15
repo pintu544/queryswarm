@@ -1,13 +1,103 @@
-<!doctype html><meta charset=utf-8><title>QuerySwarm</title>
-<style>body{font-family:system-ui;background:#0b1020;color:#e8ecff;margin:0;padding:24px}button,select{padding:10px 16px;border-radius:8px}pre{background:#151b33;padding:12px;overflow:auto;border-radius:8px}.card{background:#151b33;padding:16px;margin:12px 0;border-radius:12px}.win{outline:2px solid #4ade80}</style>
-<h1>⚡ QuerySwarm</h1><p>4 open models race SQL rewrites. Only identical rows on hidden data can win. Fastest correct wins.</p>
-<select id=p></select> <button id=r>Race 4 models</button> <button id=b>Single-model baseline</button><div id=out></div>
-<script>
-let packs;fetch('/api/packs').then(r=>r.json()).then(x=>{packs=x;p.innerHTML=x.map(q=>`<option value="${q.id}">${q.title}</option>`).join('');show()});
-p.onchange=show;function show(){const q=packs.find(x=>x.id==p.value);out.innerHTML=`<div class=card><b>${q.title}</b><p>${q.description}</p><pre>${q.slowSql}</pre></div>`}
-const esc=x=>String(x??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));async function go(u){out.innerHTML='<p>Racing…</p>';const r=await fetch(u+'?pack='+p.value);const j=await r.json();if(!r.ok){out.innerHTML='<div class=card>'+esc(j.error||r.status)+'</div>';return}
- out.innerHTML=`<div class=card>Slow median <b>${j.slowTiming.medianMs}ms</b> · rows ${j.rows} · winner <b>${j.winner||'none'}</b><pre>${JSON.stringify(j.explainBefore,null,1)}</pre></div>`+
- j.results.map(r=>`<div class="card ${r.racer==j.winner?'win':''}"><b>${r.racer}</b> ${r.status} ${r.speedup?r.speedup+'× faster':''} ${r.timing?r.timing.medianMs+'ms':''} gen ${r.latencyMs||'-'}ms<pre>${esc(r.sql||r.reason||'')}</pre>${r.explain?`<pre>${JSON.stringify(r.explain,null,1)}</pre>`:''}</div>`).join('')+
- `<div class=card>Receipt hash ${j.hash}</div>`}
-r.onclick=()=>go('/api/race');b.onclick=()=>go('/api/baseline');
-</script>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuerySwarm — fastest correct SQL wins</title>
+<meta name="description" content="4 open models race SQL rewrites. Only identical rows on hidden data can win.">
+<style>
+:root{--bg:#0a0e17;--panel:#121826;--line:#26314a;--ink:#eef2ff;--mut:#a7b2cc;--acc:#ffb224;--ok:#3ddc84;--bad:#ff6b6b;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+*{box-sizing:border-box}::selection{background:var(--acc);color:#111}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.03em;margin:0;line-height:1.05}h1 .bolt{color:var(--acc)}
+.lede{color:var(--mut);max-width:62ch;margin:10px 0 0;font-size:1.05rem}.lede b{color:var(--ink)}
+.stats{display:flex;gap:22px;font-family:var(--mono);font-size:.85rem;color:var(--mut)}
+.stats b{display:block;font-size:1.35rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 18px;align-items:center}
+select,button{font:inherit;border-radius:10px;padding:12px 16px;border:1px solid var(--line)}
+select{background:var(--panel);color:var(--ink);max-width:100%}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--acc);color:#161000;border-color:var(--acc)}
+button.ghost{background:transparent;color:var(--ink)}button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:wait}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0}
+.panel h2{margin:0 0 6px;font-size:1.15rem}.mut{color:var(--mut)}
+pre{background:#0d1322;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-family:var(--mono);font-size:.86rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.verdict{border:1px solid var(--ok);background:#0e1d17;border-radius:14px;padding:22px;margin:18px 0}
+.verdict.none{border-color:var(--bad);background:#1d1114}
+.verdict .big{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.verdict .big .x{color:var(--ok)}.verdict.none .big .x{color:var(--bad)}
+.verdict p{margin:8px 0 0;color:var(--mut)}.verdict p b{color:var(--ink)}
+.racer{border:1px solid var(--line);border-radius:14px;padding:18px;margin:12px 0;background:var(--panel)}
+.racer.win{border-color:var(--ok);background:#101d18}.racer.rejected{opacity:.85}
+.rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
+.rname{font-family:var(--mono);font-weight:700;font-size:1.05rem}
+.pill{font-family:var(--mono);font-size:.78rem;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--bad);border-color:var(--bad)}
+.pill.win{background:var(--ok);color:#06130c;border-color:var(--ok);font-weight:800}
+.bar-row{display:grid;grid-template-columns:86px 1fr 110px;gap:12px;align-items:center;margin:10px 0 4px;font-family:var(--mono);font-size:.85rem}
+.track{height:14px;background:#0d1322;border-radius:7px;overflow:hidden}
+.fill{height:100%;border-radius:7px;background:var(--mut);transition:width .7s cubic-bezier(.16,1,.3,1)}
+.fill.fast{background:var(--ok)}.fill.slow{background:var(--bad)}.fill.rej{background:#5a3a3a}
+.ms{text-align:right;font-variant-numeric:tabular-nums}
+.meta{color:var(--mut);font-size:.9rem;font-family:var(--mono)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--mut);padding:6px 0}summary:hover{color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}.bar-row{grid-template-columns:64px 1fr 92px}.stats{gap:14px}}
+.loading{display:flex;gap:12px;align-items:center;color:var(--mut);padding:22px}
+.spin{width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s .8s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.fill{transition:none}}
+.err{border-color:var(--bad)}.err b{color:var(--bad)}
+.receipt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.hash{font-family:var(--mono);word-break:break-all}
+footer{color:var(--mut);font-size:.9rem;margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
+a{color:var(--acc)}
+</style></head><body><main>
+<header><div><h1><span class="bolt">⚡</span> QuerySwarm</h1>
+<p class="lede">4 open models race to rewrite slow SQL. A rewrite can only win if it returns <b>identical rows on hidden data</b> — NULLs, duplicates and ties included. <b>Fastest correct wins.</b> Faster-but-wrong is rejected, visibly.</p></div>
+<div class="stats" aria-label="Dataset"><div><b>250k</b>rows</div><div><b>12</b>query packs</div><div><b>4</b>held out</div><div><b>4</b>racers</div></div></header>
+<div class="controls"><label for="p" class="mut">Slow query</label><select id="p" aria-label="Slow query pack"></select>
+<button id="r" class="primary">Race 4 models</button><button id="b" class="ghost">Single-model baseline</button></div>
+<div id="out" aria-live="polite"><div class="loading"><div class="spin"></div>Loading query packs…</div></div>
+<footer>Built for the Fireworks Ultra-fast Buildathon (Indie, open models only) with Nexus. Seeded packs only — no arbitrary SQL. Timings are median-of-runs on this machine; the receipt hash verifies the exact result. <a href="https://github.com/pintu544/queryswarm">Source on GitHub</a></footer>
+</main><script>
+const $=id=>document.getElementById(id),out=$('out');
+const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=ms=>ms==null?'—':ms>=1000?(ms/1000).toFixed(2)+' s':Number(ms).toFixed(1)+' ms';
+let packs=[],last=null;
+fetch('/api/packs').then(r=>{if(!r.ok)throw new Error('packs '+r.status);return r.json()})
+.then(x=>{packs=x;$('p').innerHTML=x.map(q=>`<option value="${esc(q.id)}">${esc(q.title)}</option>`).join('');show()})
+.catch(e=>{out.innerHTML=`<div class="panel err"><b>Could not load query packs.</b><p class="mut">${esc(e.message)} — reload the page to retry.</p></div>`});
+$('p').onchange=show;
+function show(){const q=packs.find(x=>x.id===$('p').value);if(!q)return;
+ out.innerHTML=`<section class="panel"><h2>${esc(q.title)}</h2><p class="mut">${esc(q.description)}</p><p class="mut">The slow original — every racer must return exactly its rows:</p><pre>${esc(q.slowSql)}</pre><p class="mut">Press <b>Race 4 models</b>. Generation takes a few seconds; verification runs on a hidden seed you cannot tune against.</p></section>`}
+function bar(label,ms,max,cls){const w=(max>0&&ms!=null)?Math.max(2,Math.round(100*Math.log10(1+ms)/Math.log10(1+max))):2;
+ return `<div class="bar-row"><span>${esc(label)}</span><div class="track"><div class="fill ${cls}" style="width:${w}%"></div></div><span class="ms">${fmt(ms)}</span></div>`}
+const explain=list=>(list||[]).map(e=>esc(e.detail)).join('\n')||'—';
+async function go(path,label){const btns=[$('r'),$('b')];btns.forEach(b=>b.disabled=true);
+ out.innerHTML=`<div class="loading"><div class="spin"></div>${label} — models generating, then hidden-seed verification and median timing…</div>`;
+ try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),120000);
+  const r=await fetch(path+'?pack='+encodeURIComponent($('p').value),{signal:ctl.signal});clearTimeout(t);
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+  last=j;render(j);
+ }catch(e){out.innerHTML=`<div class="panel err"><b>Race failed.</b><p class="mut">${esc(e.name==='AbortError'?'Timed out after 120s.':e.message)} Press Race to retry — nothing was submitted.</p></div>`}
+ finally{btns.forEach(b=>b.disabled=false)}}
+function render(j){const slow=j.slowTiming?.medianMs,win=j.results.find(r=>r.racer===j.winner);
+ const max=Math.max(slow||0,...j.results.map(r=>r.timing?.medianMs||0));
+ const correct=j.results.filter(r=>r.status==='correct').length,rejected=j.results.length-correct;let h='';
+ if(win)h+=`<section class="verdict"><div class="big"><span class="x">${esc(win.speedup)}× faster</span> — identical rows</div><p><b>${esc(win.racer)}</b> won: ${fmt(slow)} → ${fmt(win.timing.medianMs)} median, ${esc(j.rows)} rows, fingerprint match on hidden seed. ${correct}/${j.results.length} correct${rejected?`, ${rejected} rejected`:''}.</p></section>`;
+ else h+=`<section class="verdict none"><div class="big">No winner — <span class="x">no rewrite was both correct and faster</span></div><p>${correct}/${j.results.length} correct. QuerySwarm would rather crown nobody than ship changed rows.</p></section>`;
+ h+=`<section class="panel"><h2>Timing (log scale, median of runs)</h2>${bar('slow',slow,max,'slow')}`+
+  j.results.map(r=>bar(r.racer,r.timing?.medianMs,max,r.racer===j.winner?'fast':r.status==='correct'?'':'rej')).join('')+
+  `<p class="meta">${esc(j.slowTiming?.method||'')} · rows ${esc(j.rows)} · baseline fingerprint ${esc(j.baselineFingerprint||'')}</p></section>`;
+ h+=j.results.map(r=>{const isWin=r.racer===j.winner,ok=r.status==='correct';
+  return `<article class="racer ${isWin?'win':ok?'':'rejected'}"><div class="rhead"><span class="rname">${esc(r.racer)}</span><span>${isWin?'<span class="pill win">WINNER</span> ':''}<span class="pill ${ok?'ok':'bad'}">${ok?'✓ identical rows':'✗ '+esc(r.status)}</span></span></div>
+  <p class="meta">${esc(r.model||'')} · generated in ${fmt(r.latencyMs)}${r.timing?` · median ${fmt(r.timing.medianMs)}`:''}${r.speedup?` · <b>${esc(r.speedup)}× faster</b>`:''}${r.rowCount!=null?` · ${esc(r.rowCount)} rows`:''}</p>
+  ${r.reason?`<p class="mut">Rejected: ${esc(r.reason)}</p>`:''}${r.sql?`<pre>${esc(r.sql)}</pre>`:''}
+  ${r.explain?`<details><summary>EXPLAIN QUERY PLAN — this racer vs slow original</summary><div class="grid2"><div><p class="mut">Slow original</p><pre>${explain(j.explainBefore)}</pre></div><div><p class="mut">${esc(r.racer)}</p><pre>${explain(r.explain)}</pre></div></div></details>`:''}</article>`}).join('');
+ h+=`<section class="panel receipt"><div><h2>Receipt</h2><div class="hash">hash ${esc(j.hash||'—')}</div><p class="mut">Full JSON: every SQL, timing sample, fingerprint and plan.</p></div><div><button class="ghost" id="copy">Copy receipt JSON</button> <button class="ghost" id="dl">Download</button></div></section>`;
+ out.innerHTML=h;
+ $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(JSON.stringify(last,null,2));e.target.textContent='Copied ✓'}catch{e.target.textContent='Copy failed — use Download'}};
+ $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));a.download='queryswarm-receipt.json';a.click();URL.revokeObjectURL(a.href)}}
+$('r').onclick=()=>go('/api/race','Racing 4 open models');
+$('b').onclick=()=>go('/api/baseline','Running single-model baseline');
+</script></body></html>
