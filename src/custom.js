@@ -36,9 +36,46 @@ export function schemaHintFromTables(tables) {
   return `SQLite. Schema of the visitor's uploaded database (DDL only, no row data):\n${ddl}\nNULLs and duplicate values may exist.`;
 }
 
-/** ORDER BY anywhere => compare exact sequence (stricter, safe). */
+/**
+ * Only an ORDER BY in the OUTER query makes row order part of the result.
+ * ORDER BY inside a subquery/CTE/window (paren depth > 0), or the words
+ * inside a string literal / quoted identifier, must not force exact-sequence
+ * comparison — that would wrongly reject a correct rewrite whose outer
+ * query promises no order. (Comments are already banned by guardSql.)
+ */
 export function detectOrdered(sql) {
-  return /\border\s+by\b/i.test(sql);
+  let depth = 0;
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      // Quoted literal/identifier; doubled quote is an escape inside it.
+      i += 1;
+      while (i < sql.length) {
+        if (sql[i] === ch) {
+          if (sql[i + 1] === ch) { i += 2; continue; }
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === '[') { // bracket-quoted identifier
+      const end = sql.indexOf(']', i + 1);
+      i = end < 0 ? sql.length : end + 1;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (ch === 'o' || ch === 'O')) {
+      const m = /^order\s+by\b/i.exec(sql.slice(i));
+      const before = i === 0 ? '' : sql[i - 1];
+      if (m && !/[A-Za-z0-9_$]/.test(before)) return true;
+    }
+    i += 1;
+  }
+  return false;
 }
 
 /**

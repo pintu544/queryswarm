@@ -129,11 +129,13 @@ SQL execution speedups across seeds: count-threshold one-arm winner
 topn-ordered winner 1.85–2.28×. Stronger test evidence — still not a
 proof of equivalence.
 
-- Tests: `npm test` — 12/12 (12 packs/4 held out, references matched on
+- Tests: `npm test` — 17/17 (12 packs/4 held out, references matched on
   hidden seed; planted wrong rewrite rejected; duplicate-row and
-  ORDER BY/LIMIT tie cases; runaway recursive CTE killed by timeout;
-  rate limiter; upload validation; custom race wrong-row rejection;
-  one-sample flag, compare logic, multi-seed check, receipt wording)
+  ORDER BY/LIMIT tie cases; decimal/NULL exactness; outer-ORDER-BY-only
+  detection; syntax-error preflight; runaway recursive CTE killed by
+  timeout; rate limiter + quota refund + XFF trust; upload validation;
+  custom race wrong-row rejection; one-sample flag, compare logic,
+  multi-seed check, receipt wording)
 
 ## Run
 
@@ -169,7 +171,16 @@ packs, and still not a proof of equivalence.
   no DDL/DML/PRAGMA/ATTACH, SQL length cap, upload header/size checks.
 - **Per-visitor rate limit:** 6 races per 10 minutes, one race at a time
   server-wide (fair timing + CPU protection), 200 races/day global cap.
-  This replaces the old 50-races-until-restart cap.
+  This replaces the old 50-races-until-restart cap. Invalid custom SQL
+  (syntax error, unknown table/column) is caught by an EXPLAIN preflight
+  and returned as 400 **before** quota is counted; visitor-input failures
+  after the gate refund the counted race. `X-Forwarded-For` is honoured
+  only behind a trusted proxy (Azure / `TRUST_PROXY`) and only its last
+  hop — the one Azure appends — so a spoofed header cannot mint a fresh
+  per-visitor identity.
+- Row order is compared exactly only when the **outer** query has
+  ORDER BY; ORDER BY inside a subquery/CTE/window or a string literal
+  does not force sequence comparison.
 - Baseline + slow timing are cached per pack; very slow packs use one
   flagged timed baseline sample instead of re-running for minutes.
 

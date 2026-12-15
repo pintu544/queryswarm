@@ -67,3 +67,7 @@ export const runQueryIsolated = (opts) => runIsolated({ ...opts, mode: 'run' });
 export const timeQueryIsolated = (opts) => runIsolated({ ...opts, mode: 'time' });
 export const readSchemaIsolated = ({ dbFile, timeoutMs = 5_000 }) =>
   runIsolated({ dbFile, mode: 'schema', timeoutMs });
+/** Parse/plan only (EXPLAIN): catches syntax errors, unknown tables/columns
+ *  before a race — and before rate-limit quota is counted. No execution. */
+export const validateQueryIsolated = ({ dbFile, sql, timeoutMs = 5_000 }) =>
+  runIsolated({ dbFile, sql, mode: 'validate', timeoutMs });

@@ -8,7 +8,7 @@ import { ensureDatabases, openReadOnly, describeDatabase } from './db.js';
 import { VISIBLE_PACKS, publicPack, getPack } from './queries.js';
 import { RACERS, runRaceIsolated } from './race.js';
 import { RateLimiter, clientIp } from './rate-limit.js';
-import { readSchemaIsolated } from './executor.js';
+import { readSchemaIsolated, validateQueryIsolated } from './executor.js';
 import { guardSql } from './verify.js';
 import {
   validateSqliteUpload, schemaHintFromTables, customPack,
@@ -62,19 +62,21 @@ function readBody(req, maxBytes) {
   });
 }
 
-/** Rate limit + concurrency gate shared by every race endpoint. */
+/** Rate limit + concurrency gate shared by every race endpoint.
+ *  Returns the counted visitor IP (for quota refund) or null if rejected. */
 function gate(req, res) {
   if (raceInFlight) {
     send(res, 429, { error: 'a race is already running, retry in a few seconds' }, { 'Retry-After': '5' });
-    return false;
+    return null;
   }
-  const verdict = limiter.check(clientIp(req));
+  const ip = clientIp(req);
+  const verdict = limiter.check(ip);
   if (!verdict.ok) {
     send(res, 429, { error: verdict.reason }, { 'Retry-After': String(verdict.retryAfterSec) });
-    return false;
+    return null;
   }
   raceInFlight = true;
-  return true;
+  return ip;
 }
 
 async function packRace(packId, racers) {
@@ -93,9 +95,16 @@ async function packRace(packId, racers) {
   return result;
 }
 
-async function customRace(body) {
+/**
+ * Validate a custom race BEFORE the rate gate: guard, upload checks, and an
+ * EXPLAIN preflight against the target database, so a syntax error (or
+ * unknown table/column) is a 400 that burns no race quota. The prepared
+ * upload temp file is owned by the caller and must be cleaned up.
+ */
+async function prepareCustom(body) {
   const sql = typeof body?.sql === 'string' ? body.sql : '';
   if (!sql.trim()) throw Object.assign(new Error('paste a SELECT query first'), { status: 400 });
+  guardSql(sql); // UnsafeSqlError -> 400 in the outer handler
   let tmpFile = null;
   try {
     let dbFile = hiddenFile;
@@ -114,7 +123,24 @@ async function customRace(body) {
       uploaded = true;
     }
     const pack = customPack({ sql, schemaHint, uploaded });
-    const result = await runRaceIsolated({
+    try {
+      await validateQueryIsolated({ dbFile, sql: pack.slowSql, timeoutMs: 5_000 });
+    } catch (e) {
+      if (e.code === 'QUERY_TIMEOUT') throw Object.assign(e, { status: 408 });
+      // Syntax / unknown table / unknown column in the visitor's own SQL.
+      throw Object.assign(e, { status: 400 });
+    }
+    return { pack, dbFile, tmpFile, uploaded };
+  } catch (e) {
+    if (tmpFile) await rm(tmpFile, { force: true }).catch(() => {});
+    throw e;
+  }
+}
+
+async function runPreparedCustom({ pack, dbFile, uploaded }) {
+  let result;
+  try {
+    result = await runRaceIsolated({
       pack,
       dbFile,
       racers: RACERS,
@@ -123,12 +149,16 @@ async function customRace(body) {
       matchBasis: uploaded ? CUSTOM_MATCH_BASIS : undefined,
       matchBasisShort: uploaded ? CUSTOM_MATCH_SHORT : CUSTOM_DEMO_MATCH_SHORT,
     });
-    delete result._baselineCache;
-    result.uploadedDatabase = uploaded;
-    return result;
-  } finally {
-    if (tmpFile) await rm(tmpFile, { force: true }).catch(() => {});
+  } catch (e) {
+    // Only the visitor's baseline query can throw here (candidate errors are
+    // per-racer results): row cap / runtime SQL error is their input, a 400,
+    // not a server 500. Timeouts stay 408 via the outer handler.
+    if (e.code === 'QUERY_ERROR' || e.code === 'ROW_CAP') e.status = 400;
+    throw e;
   }
+  delete result._baselineCache;
+  result.uploadedDatabase = uploaded;
+  return result;
 }
 
 createServer(async (req, res) => {
@@ -143,9 +173,11 @@ createServer(async (req, res) => {
     if (url.pathname === '/api/packs') return send(res, 200, VISIBLE_PACKS.map(publicPack));
 
     if (url.pathname === '/api/race' || url.pathname === '/api/baseline') {
+      const packId = url.searchParams.get('pack') || VISIBLE_PACKS[0].id;
+      const known = getPack(packId);
+      if (!known || known.heldOut) return send(res, 404, { error: 'unknown pack' });
       if (!gate(req, res)) return;
       try {
-        const packId = url.searchParams.get('pack') || VISIBLE_PACKS[0].id;
         const racers = url.pathname === '/api/baseline' ? [RACERS[0]] : RACERS;
         return send(res, 200, await packRace(packId, racers));
       } finally { raceInFlight = false; }
@@ -157,16 +189,30 @@ createServer(async (req, res) => {
       let body;
       try { body = JSON.parse(raw.toString('utf8') || '{}'); }
       catch { return send(res, 400, { error: 'invalid JSON body' }); }
-      // Cheap validation before the rate gate so typos don't burn quota.
+      // Full validation (guard + upload + EXPLAIN preflight) before the
+      // rate gate, so invalid SQL is a 400 that burns no quota.
+      let prep;
+      try { prep = await prepareCustom(body); }
+      catch (e) {
+        const status = e.status || (e.code === 'UNSAFE_SQL' ? 400 : 500);
+        return send(res, status, { error: e.message });
+      }
+      const ip = gate(req, res);
+      if (!ip) {
+        if (prep.tmpFile) await rm(prep.tmpFile, { force: true }).catch(() => {});
+        return;
+      }
       try {
-        if (typeof body?.sql !== 'string' || !body.sql.trim()) throw new Error('paste a SELECT query first');
-        guardSql(body.sql);
-        if (body.dbBase64) validateSqliteUpload(Buffer.from(String(body.dbBase64), 'base64'));
-      } catch (e) { return send(res, e.status || 400, { error: e.message }); }
-      if (!gate(req, res)) return;
-      try {
-        return send(res, 200, await customRace(body));
-      } finally { raceInFlight = false; }
+        return send(res, 200, await runPreparedCustom(prep));
+      } catch (e) {
+        // Visitor-input failure after the gate (e.g. row cap): no model
+        // calls were made, so refund the counted race.
+        if (e.status === 400) limiter.refund(ip);
+        throw e;
+      } finally {
+        raceInFlight = false;
+        if (prep.tmpFile) await rm(prep.tmpFile, { force: true }).catch(() => {});
+      }
     }
 
     const file = url.pathname === '/' ? 'index.html' : basename(url.pathname);

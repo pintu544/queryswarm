@@ -1,5 +1,5 @@
 import { openReadOnly, closeDatabase } from './db.js';
-import { runGuardedQuery, explainQuery, canonicalRows, fingerprintRows } from './verify.js';
+import { runGuardedQuery, explainQuery, canonicalRows, fingerprintRows, guardSql, QueryExecutionError } from './verify.js';
 import { timeSql } from './timing.js';
 
 // Runs ONE SQL statement (or timing loop / schema read) in a child process
@@ -23,6 +23,17 @@ try {
         sql: typeof r.sql === 'string' ? r.sql.slice(0, 2000) : null,
       })),
     };
+  } else if (mode === 'validate') {
+    // EXPLAIN parses and plans without executing: syntax errors, unknown
+    // tables/columns and bad references surface here as QUERY_ERROR.
+    const guarded = guardSql(sql).sql;
+    try {
+      const statement = db.prepare(`EXPLAIN QUERY PLAN ${guarded}`);
+      statement.all();
+      result = { valid: true, sql: guarded };
+    } catch (error) {
+      throw new QueryExecutionError(`invalid SQL: ${error.message}`, error);
+    }
   } else if (mode === 'time') {
     result = timeSql(db, sql, timingOptions || {});
   } else {

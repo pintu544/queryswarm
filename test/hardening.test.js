@@ -5,8 +5,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { baselineResult, verifyCandidate } from '../src/verify.js';
-import { runQueryIsolated } from '../src/executor.js';
-import { RateLimiter } from '../src/rate-limit.js';
+import { runQueryIsolated, validateQueryIsolated } from '../src/executor.js';
+import { RateLimiter, clientIp } from '../src/rate-limit.js';
 import { validateSqliteUpload, customPack, detectOrdered } from '../src/custom.js';
 import { runRaceIsolated } from '../src/race.js';
 
@@ -127,4 +127,77 @@ test('custom race on uploaded-style DB: wrong rewrite loses, matched wins', asyn
   assert.equal(wrong.matchedOnTestData, false);
   assert.ok(result.results.filter((r) => r.status === 'correct').length >= 3);
   assert.equal(result.custom, true);
+});
+
+test('ordered detection: only outer ORDER BY counts', () => {
+  assert.equal(detectOrdered('SELECT * FROM t ORDER BY val'), true);
+  assert.equal(detectOrdered('SELECT * FROM (SELECT * FROM t ORDER BY val)'), false);
+  assert.equal(detectOrdered('WITH x AS (SELECT * FROM t ORDER BY val) SELECT * FROM x'), false);
+  assert.equal(detectOrdered('WITH x AS (SELECT * FROM t ORDER BY val) SELECT * FROM x ORDER BY id'), true);
+  assert.equal(detectOrdered("SELECT 'order by' AS label, val FROM t"), false);
+  assert.equal(detectOrdered('SELECT val AS "order by" FROM t'), false);
+  assert.equal(detectOrdered('SELECT ROW_NUMBER() OVER (ORDER BY val) AS rn FROM t'), false);
+  assert.equal(detectOrdered('SELECT * FROM t UNION ALL SELECT * FROM t ORDER BY val'), true);
+  assert.equal(detectOrdered('SELECT * FROM t WHERE grp IN (SELECT grp FROM t ORDER BY grp)'), false);
+  // End to end: subquery order must not force exact-sequence comparison.
+  assert.equal(customPack({ sql: 'SELECT * FROM (SELECT grp FROM t ORDER BY grp)' }).ordered, false);
+});
+
+test('decimals and NULLs: exact values must match, NULL is not 0 or text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qs-dec-'));
+  const file = join(dir, 'dec.db');
+  const w = new DatabaseSync(file);
+  w.exec(`CREATE TABLE m (id INTEGER PRIMARY KEY, amount REAL, note TEXT);
+    INSERT INTO m VALUES (1, 0.1, NULL), (2, 19.99, 'null'), (3, NULL, 'x'), (4, -0.0, NULL);`);
+  w.close();
+  const db = openReadOnly(file);
+  const pack = { slowSql: 'SELECT amount, note FROM m', ordered: false };
+  const base = baselineResult(db, pack);
+  assert.equal(verifyCandidate(db, { sql: 'SELECT amount + 0.0, note FROM m', pack, baseline: base }).status, 'correct');
+  assert.equal(verifyCandidate(db, { sql: 'SELECT ROUND(amount, 1), note FROM m', pack, baseline: base }).status, 'wrong_rows');
+  assert.equal(verifyCandidate(db, { sql: 'SELECT COALESCE(amount, 0), note FROM m', pack, baseline: base }).status, 'wrong_rows');
+  assert.equal(verifyCandidate(db, { sql: "SELECT amount, COALESCE(note, 'null') FROM m", pack, baseline: base }).status, 'wrong_rows');
+  db.close();
+});
+
+test('validate preflight: syntax/unknown column rejected without execution', async () => {
+  const file = fixtureDb();
+  await assert.rejects(
+    validateQueryIsolated({ dbFile: file, sql: 'SELECT FROM t WHERE' }),
+    (e) => e.code === 'QUERY_ERROR' && /invalid SQL/.test(e.message),
+  );
+  await assert.rejects(
+    validateQueryIsolated({ dbFile: file, sql: 'SELECT nope FROM t' }),
+    (e) => e.code === 'QUERY_ERROR',
+  );
+  const ok = await validateQueryIsolated({ dbFile: file, sql: 'SELECT grp FROM t' });
+  assert.equal(ok.valid, true);
+});
+
+test('clientIp: XFF ignored unless trusted proxy, then last hop only', () => {
+  const req = (xff, remote = '10.0.0.9') => ({
+    headers: xff ? { 'x-forwarded-for': xff } : {},
+    socket: { remoteAddress: remote },
+  });
+  // No trusted proxy: spoofed XFF ignored.
+  assert.equal(clientIp(req('1.2.3.4'), {}), '10.0.0.9');
+  assert.equal(clientIp(req('1.2.3.4'), { TRUST_PROXY: '0', WEBSITE_SITE_NAME: 'app' }), '10.0.0.9');
+  // Azure: visitor prepends a fake IP; Azure appends the real one last.
+  assert.equal(
+    clientIp(req('1.2.3.4, 203.0.113.7:51234'), { WEBSITE_SITE_NAME: 'queryswarm-app' }),
+    '203.0.113.7',
+  );
+  assert.equal(clientIp(req('203.0.113.7'), { TRUST_PROXY: '1' }), '203.0.113.7');
+  assert.equal(clientIp(req('[2001:db8::1]:443'), { TRUST_PROXY: '1' }), '2001:db8::1');
+  assert.equal(clientIp(req(null), { TRUST_PROXY: '1' }), '10.0.0.9');
+});
+
+test('rate limiter refund restores visitor and global quota', () => {
+  const limiter = new RateLimiter({ perVisitorLimit: 1, windowMs: 60_000, globalDailyLimit: 1 });
+  const t0 = Date.UTC(2026, 11, 15, 10, 0, 0);
+  assert.equal(limiter.check('1.1.1.1', t0).ok, true);
+  assert.equal(limiter.check('1.1.1.1', t0).ok, false);
+  limiter.refund('1.1.1.1', t0);
+  assert.equal(limiter.globalCount, 0);
+  assert.equal(limiter.check('1.1.1.1', t0).ok, true);
 });
