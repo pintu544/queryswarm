@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QuerySwarm — fastest correct SQL wins</title>
-<meta name="description" content="4 open models race SQL rewrites. Only identical rows on hidden data can win.">
+<title>QuerySwarm — four strategies, two models, fastest matched SQL wins</title>
+<meta name="description" content="Four rewrite strategies across two open models race. A winner must match the baseline rows on hidden-seed test data — matched on test data, not proven equivalent. Speedup is SQL execution only.">
 <style>
 :root{--bg:#080b12;--panel:#101623;--panel2:#151d2e;--line:#232e45;--ink:#f2f5ff;--mut:#9aa7c2;--acc:#ffb224;--ok:#2ee59d;--bad:#ff6b6b;--vio:#8b7cff;--cyan:#38d6e8;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
 *{box-sizing:border-box}::selection{background:var(--acc);color:#111}
@@ -22,6 +22,9 @@ h1 .fast{color:var(--acc)}h1 .ok{color:var(--ok)}
 .chip{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:rgba(16,22,35,.8);border-radius:999px;padding:8px 14px;font-family:var(--mono);font-size:.85rem}
 .chip svg{width:16px;height:16px;color:var(--acc)}.chip b{font-variant-numeric:tabular-nums}
 .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+textarea{width:100%;background:#0b101d;color:var(--ink);border:1px solid var(--line);border-radius:13px;padding:14px;font-family:var(--mono);font-size:.9rem;min-height:110px;resize:vertical}
+input[type=file]{color:var(--mut);font-size:.9rem;max-width:100%}
+.custom-note{color:var(--mut);font-size:.88rem;margin:10px 0 0}
 select,button{font:inherit;border-radius:13px;padding:14px 18px;border:1px solid var(--line)}
 select{background:var(--panel);color:var(--ink);max-width:100%;flex:1;min-width:200px}
 button{cursor:pointer;font-weight:750;display:inline-flex;gap:9px;align-items:center;justify-content:center}
@@ -89,16 +92,16 @@ footer svg{width:15px;height:15px;color:var(--acc)}
 <a href="https://github.com/pintu544/queryswarm" aria-label="Source on GitHub"><svg class="ic" viewBox="0 0 24 24"><path d="M9 19c-4 1.2-4-2-6-2.5M15 21v-3.5c0-.8.3-1.3.6-1.6C17.7 15.7 22 15 22 10.5c0-1.9-.7-3.5-1.8-4.7.2-.5.8-2.3-.2-4.8 0 0-1.5-.5-4.8 1.8a16 16 0 0 0-8.4 0C3.5 1.5 2 2 2 2c-1 2.5-.4 4.3-.2 4.8C.7 7 0 8.6 0 10.5c0 4.5 4.3 5.2 6.4 5.4.3.3.6.9.6 1.6V21"/></svg></a></nav>
 
 <section class="hero"><div>
-<h1>Slow SQL in.<br><span class="fast">Fast</span> SQL out.<br><span class="ok">Same rows.</span></h1>
-<p class="sub">4 open models race. Hidden data decides. Wrong-but-fast loses.</p>
+<h1>Slow SQL in.<br><span class="fast">Fast</span> SQL out.<br><span class="ok">Rows matched.*</span></h1>
+<p class="sub">4 strategies across 2 open models race. Hidden test data decides. Wrong-but-fast loses. *Matched on test data — not a proof of equivalence.</p>
 <div class="chips">
 <span class="chip"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><b>250k</b> rows</span>
-<span class="chip"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg><b>4</b> models</span>
-<span class="chip"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>hidden-seed check</span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg><b>4</b> strategies · <b>2</b> models</span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>hidden-seed row check</span>
 </div>
 <div class="controls"><select id="p" aria-label="Slow query pack"></select>
-<button id="r" class="primary"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Race</button>
-<button id="b" class="ghost" title="Single-model baseline"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>Baseline</button></div>
+<button id="r" class="primary"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Race 4</button>
+<button id="b" class="ghost" title="One strategy only (GLM join) — compare against the four-strategy race"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>1 strategy</button></div>
 </div>
 <div class="stage" aria-hidden="true"><svg viewBox="0 0 460 300">
 <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ffb224"/><stop offset="1" stop-color="#2ee59d"/></linearGradient></defs>
@@ -116,13 +119,23 @@ footer svg{width:15px;height:15px;color:var(--acc)}
 
 <div class="tiles" aria-label="How it works">
 <div class="tile"><span class="av" style="background:rgba(255,178,36,.15);color:var(--acc)"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><b>250,000 rows</b><span>customers · orders · items</span></div>
-<div class="tile"><span class="av" style="background:rgba(56,214,232,.14);color:var(--cyan)"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg></span><b>4 racers</b><span>GLM ×2 · DeepSeek ×2</span></div>
-<div class="tile"><span class="av" style="background:rgba(139,124,255,.16);color:var(--vio)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Identical rows</b><span>NULLs · dupes · ties</span></div>
-<div class="tile"><span class="av" style="background:rgba(46,229,157,.14);color:var(--ok)"><svg class="ic" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg></span><b>Fastest correct</b><span>median timing wins</span></div>
+<div class="tile"><span class="av" style="background:rgba(56,214,232,.14);color:var(--cyan)"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg></span><b>4 strategies</b><span>2 models: GLM ×2 · DeepSeek ×2</span></div>
+<div class="tile"><span class="av" style="background:rgba(139,124,255,.16);color:var(--vio)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Rows matched</b><span>hidden test data · not proof</span></div>
+<div class="tile"><span class="av" style="background:rgba(46,229,157,.14);color:var(--ok)"><svg class="ic" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg></span><b>Fastest matched</b><span>SQL execution median wins</span></div>
 </div>
 
+<section class="panel" aria-label="Race your own SQL">
+<h2 style="margin:0 0 6px;font-size:1.25rem">Race your own SQL</h2>
+<p class="custom-note" style="margin:0 0 14px">Paste a SELECT. Without a file it runs on the demo database (customers / orders / items). With your SQLite file (max 10MB) it runs on your data — only the schema DDL and your query are sent to the models, never row data. The file is deleted after the race. SELECT/WITH only, 10s per-query limit, 6 races per 10 minutes.</p>
+<textarea id="customSql" aria-label="Your SELECT query" placeholder="SELECT ... (slow query to rewrite)"></textarea>
+<div class="controls" style="margin-top:12px">
+<input type="file" id="customDb" accept=".db,.sqlite,.sqlite3" aria-label="Optional SQLite file">
+<button id="customRace" class="primary">Race my SQL</button>
+<button id="customExample" class="ghost" type="button">Duplicate/tie example</button>
+</div></section>
+
 <div id="out" aria-live="polite"><div class="loading"><div class="spin"></div>Loading…</div></div>
-<footer><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Fireworks Ultra-fast Buildathon · Indie · open models · Nexus</footer>
+<footer><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Fireworks Ultra-fast Buildathon · Indie · 4 strategies / 2 open models · Nexus · speedup = SQL execution only, generation time excluded</footer>
 </main><script>
 const $=id=>document.getElementById(id),out=$('out');
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -149,7 +162,7 @@ function bar(who,ms,max,cls,color){const w=(max>0&&ms!=null)?Math.max(2,Math.rou
  return `<div class="bar-row"><span class="who" style="color:${color}">${I.bolt}<span style="color:var(--ink)">${esc(who)}</span></span><div class="track"><div class="fill ${cls}" style="width:${w}%"></div></div><span class="ms">${fmt(ms)}</span></div>`}
 const explain=list=>(list||[]).map(e=>esc(e.detail)).join('\n')||'—';
 async function go(path){const btns=[$('r'),$('b')];btns.forEach(b=>b.disabled=true);
- out.innerHTML=`<div class="loading"><div class="spin"></div>Racing… verifying on hidden data</div>`;
+ out.innerHTML=`<div class="loading"><div class="spin"></div>Racing… checking rows on hidden test data</div>`;
  try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),120000);
   const r=await fetch(path+'?pack='+encodeURIComponent($('p').value),{signal:ctl.signal});clearTimeout(t);
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
@@ -159,19 +172,43 @@ async function go(path){const btns=[$('r'),$('b')];btns.forEach(b=>b.disabled=tr
 function render(j){const slow=j.slowTiming?.medianMs,win=j.results.find(r=>r.racer===j.winner);
  const max=Math.max(slow||0,...j.results.map(r=>r.timing?.medianMs||0));
  const correct=j.results.filter(r=>r.status==='correct').length,rejected=j.results.length-correct;let h='';
- if(win)h+=`<section class="verdict"><div class="trophy">${I.trophy}</div><div><div class="big"><span class="x">${esc(win.speedup)}×</span> faster</div><p><b>${esc(win.racer)}</b> · ${fmt(slow)} → ${fmt(win.timing.medianMs)} · ${esc(j.rows)} rows identical · ${correct}/${j.results.length} correct${rejected?` · ${rejected} rejected`:''}</p></div></section>`;
- else h+=`<section class="verdict none"><div class="trophy">${I.x}</div><div><div class="big">No winner</div><p>${correct}/${j.results.length} correct · nobody was both correct and faster</p></div></section>`;
+ const oneSample=j.singleSampleBaseline||j.slowTiming?.runs===1;
+ const baseNote=oneSample?'slow baseline: ONE SAMPLE (flagged, no CV)':`slow baseline: median of ${esc(j.slowTiming?.runs??'—')}`;
+ if(win)h+=`<section class="verdict"><div class="trophy">${I.trophy}</div><div><div class="big"><span class="x">${esc(win.sqlExecutionSpeedup??win.speedup)}×</span> SQL execution speedup</div><p><b>${esc(win.racer)}</b> · SQL ${fmt(slow)} → ${fmt(win.timing.medianMs)} · ${esc(j.rows)} ${esc(j.matchBasisShort||'rows matched on hidden test data (not proof of equivalence)')} · ${correct}/${j.results.length} matched${rejected?` · ${rejected} rejected`:''} · ${baseNote} · generation ${fmt(win.generationLatencyMs??win.latencyMs)} excluded from speedup</p></div></section>`;
+ else h+=`<section class="verdict none"><div class="trophy">${I.x}</div><div><div class="big">No winner</div><p>${correct}/${j.results.length} matched · ${esc(j.matchBasisShort||'')} · nobody both matched and was faster in SQL execution · ${baseNote}</p></div></section>`;
  h+=`<section class="panel">${bar('slow',slow,max,'slow','var(--bad)')}`+
   j.results.map((r,i)=>bar(r.racer,r.timing?.medianMs,max,r.racer===j.winner?'fast':r.status==='correct'?'':'rej',COLORS[i%4])).join('')+`</section>`;
  h+='<div class="racers">'+j.results.map((r,i)=>{const isWin=r.racer===j.winner,ok=r.status==='correct';
-  return `<article class="racer ${isWin?'win':ok?'':'rejected'}"><div class="rhead"><span class="av" style="background:${COLORS[i%4]}22;color:${COLORS[i%4]}">${isWin?I.trophy:I.bolt}</span><div><div class="rname">${esc(r.racer)}</div><div class="rmodel">${esc(r.model||'')}</div></div><span class="status ${ok?'ok':'bad'}" title="${ok?'identical rows':esc(r.status)}">${ok?I.check:I.x}</span></div>
-  <div class="rnums"><div><b class="${r.speedup?'up':''}">${r.speedup?esc(r.speedup)+'×':'—'}</b><span>speedup</span></div><div><b>${fmt(r.timing?.medianMs)}</b><span>median</span></div><div><b>${fmt(r.latencyMs)}</b><span>generated</span></div></div>
+  return `<article class="racer ${isWin?'win':ok?'':'rejected'}"><div class="rhead"><span class="av" style="background:${COLORS[i%4]}22;color:${COLORS[i%4]}">${isWin?I.trophy:I.bolt}</span><div><div class="rname">${esc(r.racer)}</div><div class="rmodel">${esc(r.model||'')}</div></div><span class="status ${ok?'ok':'bad'}" title="${ok?'rows matched on hidden test data (not proof of equivalence)':esc(r.status)}">${ok?I.check:I.x}</span></div>
+  <div class="rnums"><div><b class="${r.speedup?'up':''}">${r.speedup?esc(r.sqlExecutionSpeedup??r.speedup)+'×':'—'}</b><span>SQL exec speedup</span></div><div><b>${fmt(r.timing?.medianMs)}</b><span>SQL median</span></div><div><b>${fmt(r.generationLatencyMs??r.latencyMs)}</b><span>generation (excl.)</span></div></div>
   ${r.reason?`<p class="reason">${esc(r.reason)}</p>`:''}
   ${r.sql?`<details class="sqlbox" style="margin:12px 0 0"><summary>${I.code} SQL + plan</summary><pre>${esc(r.sql)}</pre>${r.explain?`<div class="grid2"><pre>${explain(j.explainBefore)}</pre><pre>${explain(r.explain)}</pre></div>`:''}</details>`:''}</article>`}).join('')+'</div>';
  h+=`<section class="panel receipt"><span class="hash"># ${esc(j.hash||'—')}</span><button class="ghost" id="copy">${I.copy}Receipt</button><button class="ghost" id="dl">${I.dl}JSON</button></section>`;
  out.innerHTML=h;
  $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(JSON.stringify(last,null,2));e.currentTarget.innerHTML=I.check+'Copied'}catch{e.currentTarget.textContent='Copy failed'}};
  $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));a.download='queryswarm-receipt.json';a.click();URL.revokeObjectURL(a.href)}}
+
+$('customExample').onclick=()=>{$('customDb').value='';$('customSql').value=`SELECT c.state, o.status, o.total_cents
+FROM customers c JOIN orders o ON o.customer_id = c.id
+WHERE c.segment = 'enterprise'
+ORDER BY o.total_cents DESC, o.id ASC
+LIMIT 50`;};
+$('customRace').onclick=async()=>{const sql=$('customSql').value.trim();
+ if(!sql){out.innerHTML='<div class="panel err"><b>Paste a SELECT first.</b></div>';return}
+ const btns=[$('r'),$('b'),$('customRace')];btns.forEach(b=>b.disabled=true);
+ out.innerHTML='<div class="loading"><div class="spin"></div>Racing your SQL… checking rows</div>';
+ try{let dbBase64=null;const f=$('customDb').files[0];
+  if(f){if(f.size>10*1024*1024)throw new Error('SQLite file exceeds 10MB');
+   const buf=new Uint8Array(await f.arrayBuffer());let bin='';
+   for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode(...buf.subarray(i,i+32768));
+   dbBase64=btoa(bin);}
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),180000);
+  const r=await fetch('/api/custom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sql,dbBase64}),signal:ctl.signal});
+  clearTimeout(t);const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+  last=j;render(j);
+ }catch(e){out.innerHTML=`<div class="panel err"><b>Custom race failed.</b> ${esc(e.name==='AbortError'?'Timed out.':e.message)}</div>`}
+ finally{btns.forEach(b=>b.disabled=false)}};
 $('r').onclick=()=>go('/api/race');
 $('b').onclick=()=>go('/api/baseline');
 </script></body></html>

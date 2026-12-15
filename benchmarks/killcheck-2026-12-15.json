@@ -10,10 +10,13 @@
       "status": "correct",
       "slowMs": 2262.102,
       "slowRuns": 1,
-      "slowCvPct": 0,
+      "slowCvPct": null,
       "refMs": 69.291,
       "refCvPct": 0.771,
-      "speedup": 32.65
+      "speedup": 32.65,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": true,
+      "sqlExecutionSpeedup": 32.65
     },
     {
       "pack": "anti-join-rescan",
@@ -25,7 +28,10 @@
       "slowCvPct": 1.154,
       "refMs": 17.732,
       "refCvPct": 4.234,
-      "speedup": 104.49
+      "speedup": 104.49,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 104.49
     },
     {
       "pack": "function-where",
@@ -37,7 +43,10 @@
       "slowCvPct": 0.498,
       "refMs": 8.772,
       "refCvPct": 0.456,
-      "speedup": 2.06
+      "speedup": 2.06,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 2.06
     },
     {
       "pack": "above-avg-correlated",
@@ -46,10 +55,13 @@
       "status": "correct",
       "slowMs": 5979.708,
       "slowRuns": 1,
-      "slowCvPct": 0,
+      "slowCvPct": null,
       "refMs": 55.941,
       "refCvPct": 8.965,
-      "speedup": 106.89
+      "speedup": 106.89,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": true,
+      "sqlExecutionSpeedup": 106.89
     },
     {
       "pack": "scalar-per-row",
@@ -58,10 +70,13 @@
       "status": "correct",
       "slowMs": 11437.036,
       "slowRuns": 1,
-      "slowCvPct": 0,
+      "slowCvPct": null,
       "refMs": 137.141,
       "refCvPct": 0.657,
-      "speedup": 83.4
+      "speedup": 83.4,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": true,
+      "sqlExecutionSpeedup": 83.4
     },
     {
       "pack": "latest-order-correlated",
@@ -70,10 +85,13 @@
       "status": "correct",
       "slowMs": 4952.016,
       "slowRuns": 1,
-      "slowCvPct": 0,
+      "slowCvPct": null,
       "refMs": 76.034,
       "refCvPct": 1.147,
-      "speedup": 65.13
+      "speedup": 65.13,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": true,
+      "sqlExecutionSpeedup": 65.13
     },
     {
       "pack": "count-threshold-correlated",
@@ -85,7 +103,10 @@
       "slowCvPct": 1.311,
       "refMs": 26.597,
       "refCvPct": 0.923,
-      "speedup": 42.44
+      "speedup": 42.44,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 42.44
     },
     {
       "pack": "channels-per-state",
@@ -97,7 +118,10 @@
       "slowCvPct": 0.582,
       "refMs": 71.819,
       "refCvPct": 1.983,
-      "speedup": 1.59
+      "speedup": 1.59,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 1.59
     },
     {
       "pack": "left-join-having",
@@ -109,7 +133,10 @@
       "slowCvPct": 0.778,
       "refMs": 62.891,
       "refCvPct": 1.226,
-      "speedup": 1.82
+      "speedup": 1.82,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 1.82
     },
     {
       "pack": "double-aggregate",
@@ -121,7 +148,10 @@
       "slowCvPct": 9.013,
       "refMs": 111.726,
       "refCvPct": 0.614,
-      "speedup": 2.03
+      "speedup": 2.03,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 2.03
     },
     {
       "pack": "above-channel-avg",
@@ -130,10 +160,13 @@
       "status": "correct",
       "slowMs": 5007.811,
       "slowRuns": 1,
-      "slowCvPct": 0,
+      "slowCvPct": null,
       "refMs": 50.635,
       "refCvPct": 1.599,
-      "speedup": 98.9
+      "speedup": 98.9,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": true,
+      "sqlExecutionSpeedup": 98.9
     },
     {
       "pack": "topn-ordered",
@@ -145,7 +178,20 @@
       "slowCvPct": 3.071,
       "refMs": 11.824,
       "refCvPct": 1.698,
-      "speedup": 1.85
+      "speedup": 1.85,
+      "matchedOnTestData": true,
+      "singleSampleBaseline": false,
+      "sqlExecutionSpeedup": 1.85
     }
-  ]
+  ],
+  "speedupBasis": "SQL execution speedup only: slow-query execution median / rewrite execution median. Model generation latency is reported separately and is NOT included.",
+  "matchBasis": "Rows matched the baseline on hidden-seed test data. That is a test result, not a proof the rewrite is equivalent on all data.",
+  "singleSampleBaselinePacks": [
+    "correlated-scalar",
+    "above-avg-correlated",
+    "scalar-per-row",
+    "latest-order-correlated",
+    "above-channel-avg"
+  ],
+  "flagsNote": "singleSampleBaseline/matchedOnTestData/sqlExecutionSpeedup derived from recorded slowRuns/status/speedup; measurements unchanged. slowCvPct set to null where the baseline was one sample (was recorded as 0)."
 }

@@ -20,10 +20,17 @@ const receipts = [];
 for (const packId of packs) {
   const r = await runRace({ packId, hiddenDb: db });
   receipts.push(r);
+  // Four strategies across two models. sqlExecutionSpeedup excludes
+  // generationLatencyMs. Matched = on hidden-seed test data, not proven
+  // equivalent. singleSampleBaseline flags a one-sample slow denominator.
   console.log(JSON.stringify({
-    pack: r.pack, winner: r.winner, slowMs: r.slowTiming.medianMs,
+    pack: r.pack, strategies: r.strategies, modelCount: r.modelCount,
+    winner: r.winner, slowMs: r.slowTiming.medianMs,
+    singleSampleBaseline: r.singleSampleBaseline,
     results: r.results.map(x => ({ racer: x.racer, status: x.status,
-      speedup: x.speedup ?? null, latencyMs: x.latencyMs ?? null, reason: x.reason ?? null })),
+      matchedOnTestData: x.matchedOnTestData,
+      sqlExecutionSpeedup: x.sqlExecutionSpeedup ?? null,
+      generationLatencyMs: x.generationLatencyMs ?? null, reason: x.reason ?? null })),
   }));
 }
 mkdirSync('benchmarks', { recursive: true });

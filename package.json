@@ -2,7 +2,7 @@
   "name": "queryswarm",
   "version": "0.1.0",
   "private": true,
-  "description": "Parallel SQL rewrite races verified on hidden-seed SQLite",
+  "description": "Four SQL rewrite strategies across two models, matched on hidden-seed SQLite test data",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -12,6 +12,9 @@
     "seed": "node scripts/seed.js",
     "bench": "node scripts/bench-queries.js",
     "test": "NODE_OPTIONS=--max-old-space-size=1024 node --test --test-concurrency=1",
-    "check": "node --check src/server.js && node --check src/race.js && node --check src/verify.js"
-  }
+    "check": "node --check src/server.js && node --check src/race.js && node --check src/verify.js && node --check src/compare.js && node --check src/executor.js && node --check src/query-child.js && node --check src/custom.js && node --check src/rate-limit.js && node --check scripts/compare-one-vs-four.js",
+    "compare": "node scripts/compare-one-vs-four.js",
+    "compare:all": "node scripts/compare-one-vs-four.js --all --no-multiseed"
+  },
+  "license": "MIT"
 }

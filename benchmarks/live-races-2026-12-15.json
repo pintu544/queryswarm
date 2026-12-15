@@ -9,7 +9,7 @@
       "meanMs": 2314.103,
       "minMs": 2314.103,
       "maxMs": 2314.103,
-      "cvPct": 0,
+      "cvPct": null,
       "runs": 1,
       "warmup": 0,
       "reps": 1,
@@ -17,7 +17,9 @@
       "samplesMs": [
         2314.103
       ],
-      "method": "single baseline execution (pack too slow to re-time)"
+      "method": "single baseline execution (pack too slow to re-time)",
+      "singleSampleBaseline": true,
+      "baselineSamples": 1
     },
     "explainBefore": [
       {
@@ -136,7 +138,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 33.43
+        "speedup": 33.43,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 33.43,
+        "generationLatencyMs": 3596,
+        "baselineSingleSample": true
       },
       {
         "racer": "glm-cte",
@@ -241,7 +247,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 44.26
+        "speedup": 44.26,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 44.26,
+        "generationLatencyMs": 4376,
+        "baselineSingleSample": true
       },
       {
         "racer": "deepseek-exists",
@@ -346,7 +356,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 44.06
+        "speedup": 44.06,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 44.06,
+        "generationLatencyMs": 8679,
+        "baselineSingleSample": true
       },
       {
         "racer": "deepseek-minimal",
@@ -436,11 +450,24 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 33.62
+        "speedup": 33.62,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 33.62,
+        "generationLatencyMs": 9265,
+        "baselineSingleSample": true
       }
     ],
     "hash": "3bf3820bcca320646686d03799da4414e66367abd2b3d1f1257ba39d2f45f788",
-    "at": "2026-12-15T08:36:45.134Z"
+    "at": "2026-12-15T08:36:45.134Z",
+    "singleSampleBaseline": true,
+    "strategies": 4,
+    "modelCount": 2,
+    "models": [
+      "accounts/fireworks/models/deepseek-v4p1-flash",
+      "accounts/fireworks/models/glm-5p3-flash"
+    ],
+    "speedupBasis": "SQL execution speedup only: slow-query execution median / rewrite execution median. Model generation latency is reported separately and is NOT included.",
+    "matchBasis": "Rows matched the baseline on hidden-seed test data. That is a test result, not a proof the rewrite is equivalent on all data."
   },
   {
     "pack": "anti-join-rescan",
@@ -462,7 +489,9 @@
         1908.179,
         1903.704
       ],
-      "method": "median of 3 samples after 1 warmup runs; fast queries batched to ~15ms per sample"
+      "method": "median of 3 samples after 1 warmup runs; fast queries batched to ~15ms per sample",
+      "singleSampleBaseline": false,
+      "baselineSamples": 3
     },
     "explainBefore": [
       {
@@ -563,7 +592,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 123.79
+        "speedup": 123.79,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 123.79,
+        "generationLatencyMs": 2574,
+        "baselineSingleSample": false
       },
       {
         "racer": "glm-cte",
@@ -660,13 +693,21 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 106.8
+        "speedup": 106.8,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 106.8,
+        "generationLatencyMs": 3190,
+        "baselineSingleSample": false
       },
       {
         "racer": "deepseek-exists",
         "model": "accounts/fireworks/models/deepseek-v4p1-flash",
         "status": "error",
-        "reason": "fetch failed"
+        "reason": "fetch failed",
+        "matchedOnTestData": false,
+        "sqlExecutionSpeedup": null,
+        "generationLatencyMs": null,
+        "baselineSingleSample": false
       },
       {
         "racer": "deepseek-minimal",
@@ -748,11 +789,24 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 124.84
+        "speedup": 124.84,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 124.84,
+        "generationLatencyMs": 5488,
+        "baselineSingleSample": false
       }
     ],
     "hash": "073492f6a49ff818dbde8b1bfe95471c863aeb722aa29584dce429dd9661fe33",
-    "at": "2026-12-15T08:37:02.127Z"
+    "at": "2026-12-15T08:37:02.127Z",
+    "singleSampleBaseline": false,
+    "strategies": 4,
+    "modelCount": 2,
+    "models": [
+      "accounts/fireworks/models/deepseek-v4p1-flash",
+      "accounts/fireworks/models/glm-5p3-flash"
+    ],
+    "speedupBasis": "SQL execution speedup only: slow-query execution median / rewrite execution median. Model generation latency is reported separately and is NOT included.",
+    "matchBasis": "Rows matched the baseline on hidden-seed test data. That is a test result, not a proof the rewrite is equivalent on all data."
   },
   {
     "pack": "above-avg-correlated",
@@ -764,7 +818,7 @@
       "meanMs": 5567.995,
       "minMs": 5567.995,
       "maxMs": 5567.995,
-      "cvPct": 0,
+      "cvPct": null,
       "runs": 1,
       "warmup": 0,
       "reps": 1,
@@ -772,7 +826,9 @@
       "samplesMs": [
         5567.995
       ],
-      "method": "single baseline execution (pack too slow to re-time)"
+      "method": "single baseline execution (pack too slow to re-time)",
+      "singleSampleBaseline": true,
+      "baselineSamples": 1
     },
     "explainBefore": [
       {
@@ -888,7 +944,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 106.72
+        "speedup": 106.72,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 106.72,
+        "generationLatencyMs": 3836,
+        "baselineSingleSample": true
       },
       {
         "racer": "glm-cte",
@@ -985,7 +1045,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 106.07
+        "speedup": 106.07,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 106.07,
+        "generationLatencyMs": 4422,
+        "baselineSingleSample": true
       },
       {
         "racer": "deepseek-exists",
@@ -1067,7 +1131,11 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 0.97
+        "speedup": 0.97,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 0.97,
+        "generationLatencyMs": 6251,
+        "baselineSingleSample": true
       },
       {
         "racer": "deepseek-minimal",
@@ -1164,10 +1232,23 @@
           ],
           "method": "median of 7 samples after 2 warmup runs; fast queries batched to ~15ms per sample"
         },
-        "speedup": 104.32
+        "speedup": 104.32,
+        "matchedOnTestData": true,
+        "sqlExecutionSpeedup": 104.32,
+        "generationLatencyMs": 5657,
+        "baselineSingleSample": true
       }
     ],
     "hash": "94dfc9270a4bb6e4c17cc9c6e606588a743585c8c8625fb0635260eef18d9558",
-    "at": "2026-12-15T08:38:16.911Z"
+    "at": "2026-12-15T08:38:16.911Z",
+    "singleSampleBaseline": true,
+    "strategies": 4,
+    "modelCount": 2,
+    "models": [
+      "accounts/fireworks/models/deepseek-v4p1-flash",
+      "accounts/fireworks/models/glm-5p3-flash"
+    ],
+    "speedupBasis": "SQL execution speedup only: slow-query execution median / rewrite execution median. Model generation latency is reported separately and is NOT included.",
+    "matchBasis": "Rows matched the baseline on hidden-seed test data. That is a test result, not a proof the rewrite is equivalent on all data."
   }
 ]

@@ -1,15 +1,182 @@
-import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {join,dirname} from 'node:path';import {fileURLToPath} from 'node:url';
-import {ensureDatabases,openReadOnly,describeDatabase} from './db.js';import {VISIBLE_PACKS,publicPack} from './queries.js';import {runRace,runBaseline} from './race.js';
-const root=join(dirname(fileURLToPath(import.meta.url)),'..');const data=process.env.DATA_DIR||join(root,'data');
-const {hidden}=ensureDatabases(data);const db=openReadOnly(hidden.file||join(data,'hidden.db'));
-let races=0;const MAX=Number(process.env.MAX_RACES||50);
-const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
-createServer(async(req,res)=>{try{
- if(req.url==='/api/health')return send(res,200,{ok:true,db:describeDatabase(db),races});
- if(req.url==='/api/packs')return send(res,200,VISIBLE_PACKS.map(publicPack));
- if(req.url.startsWith('/api/race')||req.url.startsWith('/api/baseline')){if(races>=MAX)return send(res,429,{error:'race cap'});races++;
-  const id=new URL(req.url,'http://x').searchParams.get('pack')||VISIBLE_PACKS[0].id;
-  return send(res,200,await (req.url.startsWith('/api/baseline')?runBaseline({packId:id,hiddenDb:db}):runRace({packId:id,hiddenDb:db})));}
- const f=req.url==='/'?'index.html':req.url.slice(1);if(!/^[\w.-]+$/.test(f))return send(res,404,{});
- const body=await readFile(join(root,'public',f));res.writeHead(200,{'Content-Type':f.endsWith('.js')?'text/javascript':'text/html'});res.end(body);
-}catch(e){send(res,500,{error:e.message})}}).listen(process.env.PORT||3000,()=>console.log('QuerySwarm on',process.env.PORT||3000));
+import { createServer } from 'node:http';
+import { readFile, writeFile, rm } from 'node:fs/promises';
+import { join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { ensureDatabases, openReadOnly, describeDatabase } from './db.js';
+import { VISIBLE_PACKS, publicPack, getPack } from './queries.js';
+import { RACERS, runRaceIsolated } from './race.js';
+import { RateLimiter, clientIp } from './rate-limit.js';
+import { readSchemaIsolated } from './executor.js';
+import { guardSql } from './verify.js';
+import {
+  validateSqliteUpload, schemaHintFromTables, customPack,
+  CUSTOM_MATCH_BASIS, CUSTOM_MATCH_SHORT, CUSTOM_DEMO_MATCH_SHORT, MAX_UPLOAD_BYTES,
+} from './custom.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const data = process.env.DATA_DIR || join(root, 'data');
+const { hidden } = ensureDatabases(data);
+const hiddenFile = hidden.file || join(data, 'hidden.db');
+const healthDb = openReadOnly(hiddenFile);
+
+// Hardening (env-tunable). Per-visitor + global caps replace the old
+// "50 races total until restart" cap one visitor could exhaust for all.
+const LIMITS = {
+  perVisitorRaces: Number(process.env.RATE_LIMIT_RACES || 6),
+  rateWindowMinutes: Number(process.env.RATE_LIMIT_WINDOW_MINUTES || 10),
+  globalDailyRaces: Number(process.env.GLOBAL_DAILY_RACES || 200),
+  baselineTimeoutMs: Number(process.env.BASELINE_TIMEOUT_MS || 20_000),
+  candidateTimeoutMs: Number(process.env.CANDIDATE_TIMEOUT_MS || 10_000),
+  maxUploadMb: Math.round(MAX_UPLOAD_BYTES / 1024 / 1024),
+};
+const limiter = new RateLimiter({
+  perVisitorLimit: LIMITS.perVisitorRaces,
+  windowMs: LIMITS.rateWindowMinutes * 60_000,
+  globalDailyLimit: LIMITS.globalDailyRaces,
+});
+let raceInFlight = false; // one race at a time: fair timing + CPU protection
+const packBaselineCache = new Map();
+
+const send = (res, code, obj, headers = {}) => {
+  res.writeHead(code, { 'Content-Type': 'application/json', ...headers });
+  res.end(JSON.stringify(obj));
+};
+
+function readBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(Object.assign(new Error('request body too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+/** Rate limit + concurrency gate shared by every race endpoint. */
+function gate(req, res) {
+  if (raceInFlight) {
+    send(res, 429, { error: 'a race is already running, retry in a few seconds' }, { 'Retry-After': '5' });
+    return false;
+  }
+  const verdict = limiter.check(clientIp(req));
+  if (!verdict.ok) {
+    send(res, 429, { error: verdict.reason }, { 'Retry-After': String(verdict.retryAfterSec) });
+    return false;
+  }
+  raceInFlight = true;
+  return true;
+}
+
+async function packRace(packId, racers) {
+  const pack = getPack(packId);
+  if (!pack || pack.heldOut) throw Object.assign(new Error('unknown pack'), { status: 404 });
+  const result = await runRaceIsolated({
+    pack: { ...pack },
+    dbFile: hiddenFile,
+    racers,
+    baselineTimeoutMs: LIMITS.baselineTimeoutMs,
+    candidateTimeoutMs: LIMITS.candidateTimeoutMs,
+    cachedBaseline: packBaselineCache.get(pack.id) || null,
+  });
+  packBaselineCache.set(pack.id, result._baselineCache);
+  delete result._baselineCache;
+  return result;
+}
+
+async function customRace(body) {
+  const sql = typeof body?.sql === 'string' ? body.sql : '';
+  if (!sql.trim()) throw Object.assign(new Error('paste a SELECT query first'), { status: 400 });
+  let tmpFile = null;
+  try {
+    let dbFile = hiddenFile;
+    let schemaHint = null;
+    let uploaded = false;
+    if (body.dbBase64) {
+      const buffer = validateSqliteUpload(Buffer.from(String(body.dbBase64), 'base64'));
+      tmpFile = join(tmpdir(), `queryswarm-upload-${randomUUID()}.db`);
+      await writeFile(tmpFile, buffer, { mode: 0o600 });
+      const schema = await readSchemaIsolated({ dbFile: tmpFile, timeoutMs: 5_000 });
+      if (!schema.tables.length) {
+        throw Object.assign(new Error('uploaded SQLite file has no tables'), { status: 400 });
+      }
+      dbFile = tmpFile;
+      schemaHint = schemaHintFromTables(schema.tables);
+      uploaded = true;
+    }
+    const pack = customPack({ sql, schemaHint, uploaded });
+    const result = await runRaceIsolated({
+      pack,
+      dbFile,
+      racers: RACERS,
+      baselineTimeoutMs: LIMITS.baselineTimeoutMs,
+      candidateTimeoutMs: LIMITS.candidateTimeoutMs,
+      matchBasis: uploaded ? CUSTOM_MATCH_BASIS : undefined,
+      matchBasisShort: uploaded ? CUSTOM_MATCH_SHORT : CUSTOM_DEMO_MATCH_SHORT,
+    });
+    delete result._baselineCache;
+    result.uploadedDatabase = uploaded;
+    return result;
+  } finally {
+    if (tmpFile) await rm(tmpFile, { force: true }).catch(() => {});
+  }
+}
+
+createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/api/health') {
+      return send(res, 200, {
+        ok: true, db: describeDatabase(healthDb),
+        racesToday: limiter.globalCount, limits: LIMITS,
+      });
+    }
+    if (url.pathname === '/api/packs') return send(res, 200, VISIBLE_PACKS.map(publicPack));
+
+    if (url.pathname === '/api/race' || url.pathname === '/api/baseline') {
+      if (!gate(req, res)) return;
+      try {
+        const packId = url.searchParams.get('pack') || VISIBLE_PACKS[0].id;
+        const racers = url.pathname === '/api/baseline' ? [RACERS[0]] : RACERS;
+        return send(res, 200, await packRace(packId, racers));
+      } finally { raceInFlight = false; }
+    }
+
+    if (url.pathname === '/api/custom' && req.method === 'POST') {
+      // ~10MB file => ~13.4MB base64; cap body at 15MB.
+      const raw = await readBody(req, 15 * 1024 * 1024);
+      let body;
+      try { body = JSON.parse(raw.toString('utf8') || '{}'); }
+      catch { return send(res, 400, { error: 'invalid JSON body' }); }
+      // Cheap validation before the rate gate so typos don't burn quota.
+      try {
+        if (typeof body?.sql !== 'string' || !body.sql.trim()) throw new Error('paste a SELECT query first');
+        guardSql(body.sql);
+        if (body.dbBase64) validateSqliteUpload(Buffer.from(String(body.dbBase64), 'base64'));
+      } catch (e) { return send(res, e.status || 400, { error: e.message }); }
+      if (!gate(req, res)) return;
+      try {
+        return send(res, 200, await customRace(body));
+      } finally { raceInFlight = false; }
+    }
+
+    const file = url.pathname === '/' ? 'index.html' : basename(url.pathname);
+    if (!/^[\w.-]+$/.test(file)) return send(res, 404, { error: 'not found' });
+    const body = await readFile(join(root, 'public', file));
+    res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'text/javascript' : 'text/html' });
+    return res.end(body);
+  } catch (e) {
+    const status = e.status || (e.code === 'UNSAFE_SQL' ? 400
+      : e.code === 'QUERY_TIMEOUT' ? 408 : 500);
+    return send(res, status, { error: e.message });
+  }
+}).listen(process.env.PORT || 3000, () => console.log('QuerySwarm on', process.env.PORT || 3000));
