@@ -4,7 +4,7 @@ Rules that shape this recording: screen recording with **your own voice**
 (no AI/TTS voice — banned), run the project on screen, show a specific way
 you used Nexus to build it, and end with the favorite-feature line.
 Submit via HackerSquad by **Mon 21 Dec 2026, 1:29 PM IST** using
-**pksharmagh4@gmail.com** (the approved registration email), with the
+the approved registration email, with the
 redacted Nexus Analytics + Savings screenshots attached privately —
 without them the entry cannot win a prize.
 

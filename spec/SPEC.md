@@ -7,4 +7,3 @@ Queries: 12 slow (correlated subquery, NOT IN anti-join, function-in-WHERE, redu
 Benchmark: swarm vs single model same caps, raw JSON, honest.
 OUT: Postgres, uploads, auth, index DDL, arbitrary SQL input (seeded only v1).
 Kill 16 Dec eve: <2 models correct ≥2/3 packs, no ≥3x speedup identical rows, timing CV>15%, checker fails planted wrong, parallel call broken → RegexForge fallback.
-Gate0: application email 8709793486jio@gmail.com vs Nexus/Fireworks pksharmagh4@gmail.com mismatch UNCONFIRMED — Pintu/organiser correction needed, cheapest total loss.
