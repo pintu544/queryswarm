@@ -4,13 +4,14 @@ import { baselineResult, verifyCandidate, extractSql, guardSql } from './verify.
 import { timeSql, speedup, slowBaselineTiming, SPEEDUP_BASIS, MATCH_BASIS } from './timing.js';
 import { runQueryIsolated, timeQueryIsolated } from './executor.js';
 
-// Four strategies across TWO models (GLM-5.3-Flash x2, DeepSeek-V4.1-Flash x2).
-// Never describe this as "4 models".
+// Four strategies via the Fireworks Nexus router (`auto`).
+// The router picks the served model; receipts/UI report servedModel per
+// racer. Never claim named models for router races.
 export const RACERS = [
-  { id: 'glm-join', model: 'accounts/fireworks/models/glm-5p3-flash', strategy: 'Prefer JOIN/GROUP BY rewrites, preserve NULL semantics exactly.' },
-  { id: 'glm-cte', model: 'accounts/fireworks/models/glm-5p3-flash', strategy: 'Prefer CTE/window rewrites, preserve duplicates and ties exactly.' },
-  { id: 'deepseek-exists', model: 'accounts/fireworks/models/deepseek-v4p1-flash', strategy: 'Prefer EXISTS/range predicates over NOT IN/functions.' },
-  { id: 'deepseek-minimal', model: 'accounts/fireworks/models/deepseek-v4p1-flash', strategy: 'Minimal edit, smallest change that removes the slow pattern.' },
+  { id: 'join', model: 'auto', strategy: 'Prefer JOIN/GROUP BY rewrites, preserve NULL semantics exactly.' },
+  { id: 'cte', model: 'auto', strategy: 'Prefer CTE/window rewrites, preserve duplicates and ties exactly.' },
+  { id: 'exists', model: 'auto', strategy: 'Prefer EXISTS/range predicates over NOT IN/functions.' },
+  { id: 'minimal', model: 'auto', strategy: 'Minimal edit, smallest change that removes the slow pattern.' },
 ];
 
 export async function callModel(racer, pack, { fetchImpl = fetch, apiKey = process.env.FIREWORKS_API_KEY } = {}) {
@@ -89,12 +90,12 @@ export async function runRace({ packId, hiddenDb, racers = RACERS, call = callMo
   }));
   const matched = results.filter((r) => r.status === 'correct')
     .sort((a, b) => a.timing.medianMs - b.timing.medianMs);
-  const models = [...new Set(racers.map((r) => r.model))];
+  const models = [...new Set(results.map((r) => r.servedModel).filter(Boolean))];
   return {
     pack: pack.id, heldOut: pack.heldOut, rows: base.rowCount,
     baselineFingerprint: base.fingerprint, slowTiming,
     singleSampleBaseline: slowTiming.singleSampleBaseline,
-    strategies: racers.length, modelCount: models.length, models,
+    strategies: racers.length, route: 'nexus-router', requestedModel: 'auto', modelCount: models.length, models,
     speedupBasis: SPEEDUP_BASIS, matchBasis: MATCH_BASIS,
     explainBefore: base.explain,
     winner: (matched[0] && matched[0].speedup > 1) ? matched[0].racer : null,
@@ -104,7 +105,7 @@ export async function runRace({ packId, hiddenDb, racers = RACERS, call = callMo
   };
 }
 
-// One-strategy arm: RACERS[0] alone (one strategy, one model).
+// One-strategy arm: RACERS[0] alone via router.
 export async function runBaseline(opts) { return runRace({ ...opts, racers: [RACERS[0]] }); }
 
 /**
@@ -210,13 +211,13 @@ export async function runRaceIsolated({
 
   const matched = results.filter((r) => r.status === 'correct' && r.timing)
     .sort((a, b) => a.timing.medianMs - b.timing.medianMs);
-  const models = [...new Set(racers.map((r) => r.model))];
+  const models = [...new Set(results.map((r) => r.servedModel).filter(Boolean))];
   return {
     pack: pack.id, title: pack.title, custom: Boolean(pack.custom),
     heldOut: Boolean(pack.heldOut), rows: base.rowCount,
     baselineFingerprint: base.fingerprint, slowTiming,
     singleSampleBaseline: slowTiming.singleSampleBaseline,
-    strategies: racers.length, modelCount: models.length, models,
+    strategies: racers.length, route: 'nexus-router', requestedModel: 'auto', modelCount: models.length, models,
     speedupBasis: SPEEDUP_BASIS, matchBasis, matchBasisShort,
     explainBefore: base.explain,
     winner: (matched[0] && matched[0].speedup > 1) ? matched[0].racer : null,

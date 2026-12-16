@@ -8,8 +8,7 @@ Submit via HackerSquad by **Mon 21 Dec 2026, 1:29 PM IST** using
 redacted Nexus Analytics + Savings screenshots attached privately —
 without them the entry cannot win a prize.
 
-Target ~90 seconds. Four strategies across **two** models — never say
-"4 models". Speedup is SQL execution only. Rows "matched on test data",
+Target ~90 seconds. Four strategies via Nexus router — served model shown per racer; never claim named models. Speedup is SQL execution only. Rows "matched on test data",
 never "proven equivalent".
 
 ## Shot list + narration
@@ -19,8 +18,7 @@ never "proven equivalent".
   rows. QuerySwarm makes the fast query prove it returns the same rows."
 - **10–25s — Paste your own SQL.** Paste a slow SELECT into
   "Race your own SQL" (demo database or your own SQLite file).
-  "Four rewrite strategies across two open models — GLM and DeepSeek,
-  two strategies each — race in parallel on Fireworks."
+  "Four rewrite strategies race in parallel via the Fireworks Nexus router; the served model is shown per racer."
 - **25–55s — Live race.** Run it. Point at the verdict, the timing bars,
   and a rejected racer.
   "Every rewrite is checked row-for-row on hidden-seed test data with

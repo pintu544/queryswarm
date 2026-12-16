@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QuerySwarm — four strategies, two models, fastest matched SQL wins</title>
-<meta name="description" content="Four rewrite strategies across two open models race. A winner must match the baseline rows on hidden-seed test data — matched on test data, not proven equivalent. Speedup is SQL execution only.">
+<title>QuerySwarm — four strategies via Nexus router, fastest matched SQL wins</title>
+<meta name="description" content="Four rewrite strategies race via the Fireworks Nexus router; served model shown per racer. A winner must match the baseline rows on hidden-seed test data — matched on test data, not proven equivalent. Speedup is SQL execution only.">
 <style>
 :root{--bg:#080b12;--panel:#101623;--panel2:#151d2e;--line:#232e45;--ink:#f2f5ff;--mut:#9aa7c2;--acc:#ffb224;--ok:#2ee59d;--bad:#ff6b6b;--vio:#8b7cff;--cyan:#38d6e8;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
 *{box-sizing:border-box}::selection{background:var(--acc);color:#111}
@@ -93,15 +93,15 @@ footer svg{width:15px;height:15px;color:var(--acc)}
 
 <section class="hero"><div>
 <h1>Slow SQL in.<br><span class="fast">Fast</span> SQL out.<br><span class="ok">Rows matched.*</span></h1>
-<p class="sub">4 strategies across 2 open models race. Hidden test data decides. Wrong-but-fast loses. *Matched on test data — not a proof of equivalence.</p>
+<p class="sub">4 strategies race via Nexus router (served model per racer). Hidden test data decides. Wrong-but-fast loses. *Matched on test data — not a proof of equivalence.</p>
 <div class="chips">
 <span class="chip"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><b>250k</b> rows</span>
-<span class="chip"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg><b>4</b> strategies · <b>2</b> models</span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg><b>4</b> strategies · Nexus router</span>
 <span class="chip"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>hidden-seed row check</span>
 </div>
 <div class="controls"><select id="p" aria-label="Slow query pack"></select>
 <button id="r" class="primary"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Race 4</button>
-<button id="b" class="ghost" title="One strategy only (GLM join) — compare against the four-strategy race"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>1 strategy</button></div>
+<button id="b" class="ghost" title="One strategy only (join) — compare against the four-strategy race"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>1 strategy</button></div>
 </div>
 <div class="stage" aria-hidden="true"><svg viewBox="0 0 460 300">
 <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ffb224"/><stop offset="1" stop-color="#2ee59d"/></linearGradient></defs>
@@ -119,7 +119,7 @@ footer svg{width:15px;height:15px;color:var(--acc)}
 
 <div class="tiles" aria-label="How it works">
 <div class="tile"><span class="av" style="background:rgba(255,178,36,.15);color:var(--acc)"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><b>250,000 rows</b><span>customers · orders · items</span></div>
-<div class="tile"><span class="av" style="background:rgba(56,214,232,.14);color:var(--cyan)"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg></span><b>4 strategies</b><span>2 models: GLM ×2 · DeepSeek ×2</span></div>
+<div class="tile"><span class="av" style="background:rgba(56,214,232,.14);color:var(--cyan)"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.5 15M15.5 7.5 13.5 15M9 6h6"/></svg></span><b>4 strategies</b><span>via Nexus router · served model shown</span></div>
 <div class="tile"><span class="av" style="background:rgba(139,124,255,.16);color:var(--vio)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Rows matched</b><span>hidden test data · not proof</span></div>
 <div class="tile"><span class="av" style="background:rgba(46,229,157,.14);color:var(--ok)"><svg class="ic" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg></span><b>Fastest matched</b><span>SQL execution median wins</span></div>
 </div>
@@ -135,7 +135,7 @@ footer svg{width:15px;height:15px;color:var(--acc)}
 </div></section>
 
 <div id="out" aria-live="polite"><div class="loading"><div class="spin"></div>Loading…</div></div>
-<footer><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Fireworks Ultra-fast Buildathon · Indie · 4 strategies / 2 open models · Nexus · speedup = SQL execution only, generation time excluded</footer>
+<footer><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>Fireworks Ultra-fast Buildathon · Indie · 4 strategies via Nexus router · speedup = SQL execution only, generation time excluded</footer>
 </main><script>
 const $=id=>document.getElementById(id),out=$('out');
 const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -180,7 +180,7 @@ function render(j){const slow=j.slowTiming?.medianMs,win=j.results.find(r=>r.rac
  h+=`<section class="panel">${bar('slow',slow,max,'slow','var(--bad)')}`+
   j.results.map((r,i)=>bar(r.racer,r.timing?.medianMs,max,r.racer===j.winner?'fast':r.status==='correct'?'':'rej',COLORS[i%4])).join('')+`</section>`;
  h+='<div class="racers">'+j.results.map((r,i)=>{const isWin=r.racer===j.winner,ok=r.status==='correct';
-  return `<article class="racer ${isWin?'win':ok?'':'rejected'}"><div class="rhead"><span class="av" style="background:${COLORS[i%4]}22;color:${COLORS[i%4]}">${isWin?I.trophy:I.bolt}</span><div><div class="rname">${esc(r.racer)}</div><div class="rmodel">${esc(r.model||'')}</div></div><span class="status ${ok?'ok':'bad'}" title="${ok?'rows matched on hidden test data (not proof of equivalence)':esc(r.status)}">${ok?I.check:I.x}</span></div>
+  return `<article class="racer ${isWin?'win':ok?'':'rejected'}"><div class="rhead"><span class="av" style="background:${COLORS[i%4]}22;color:${COLORS[i%4]}">${isWin?I.trophy:I.bolt}</span><div><div class="rname">${esc(r.racer)}</div><div class="rmodel">${esc(r.servedModel||r.model||'')}</div></div><span class="status ${ok?'ok':'bad'}" title="${ok?'rows matched on hidden test data (not proof of equivalence)':esc(r.status)}">${ok?I.check:I.x}</span></div>
   <div class="rnums"><div><b class="${r.speedup?'up':''}">${r.speedup?esc(r.sqlExecutionSpeedup??r.speedup)+'×':'—'}</b><span>SQL exec speedup</span></div><div><b>${fmt(r.timing?.medianMs)}</b><span>${r.timing?.runs===1?'SQL time — ONE SAMPLE':'SQL median of '+esc(r.timing?.runs??'—')}</span></div><div><b>${fmt(r.generationLatencyMs??r.latencyMs)}</b><span>generation (excl.)</span></div></div>
   ${r.timing?.runs===1?`<p class="reason" style="color:var(--mut)">Candidate timing is one sample (slow probe, no CV) — treat its speedup as approximate.</p>`:''}
   ${r.reason?`<p class="reason">${esc(r.reason)}</p>`:''}

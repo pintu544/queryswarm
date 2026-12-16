@@ -4,15 +4,14 @@
 
 **Slow SQL in. Fast SQL out. Rows matched.\***
 
-Four rewrite **strategies across two models** — GLM-5.3-Flash ×2 strategies,
-DeepSeek-V4.1-Flash ×2 strategies (not four models) — race in parallel to
+Four rewrite **strategies via the Fireworks Nexus router** (`auto`; served model reported per racer) race in parallel to
 rewrite the same slow SQL query. Every rewrite is checked on a hidden-seed
 SQLite database (250,000 rows: 25k customers, 75k orders, 150k items, with
 NULLs, duplicates and ties) the models never see. Only a rewrite whose rows
 match the baseline on that test data can win; a faster query with different
 rows is rejected in public. Fastest matched rewrite (median SQL execution
 timing) wins, with EXPLAIN plans before/after and a hashed receipt JSON.
-A one-strategy arm (GLM join alone) is included so the four-strategy race
+A one-strategy arm (join alone) is included so the four-strategy race
 has to earn its keep.
 
 \* **Matched on test data is not proven equivalent.** Row-matching on one
@@ -30,7 +29,10 @@ that single sample, recorded as `singleSampleBaseline: true` with
 
 Live: https://queryswarm-app.azurewebsites.net
 
-![QuerySwarm — four strategies across two models, race your own SQL](docs/screenshot-desktop.png)
+![QuerySwarm — four strategies via Nexus router, race your own SQL](docs/screenshot-desktop.png)
+
+## Fallback router (16 Dec 2026)
+Live races request Nexus router `auto`; receipts report servedModel. Historical benchmarks below used two named models and are labelled as such.
 
 ## Verified results (15 Dec 2026)
 
@@ -47,8 +49,7 @@ Live: https://queryswarm-app.azurewebsites.net
 
 ### One vs four on ALL 12 packs (15 Dec 2026)
 
-Single-model baseline (1 strategy, GLM) vs the four-strategy race
-(2 models), independent calls, arm order alternated, one trial per pack.
+Historical 15 Dec: single-model baseline (1 strategy, GLM) vs four-strategy race (2 named models), independent calls, arm order alternated, one trial per pack.
 Receipts: `benchmarks/one-vs-four-all12-2026-12-15.json`
 († = held out of UI; 5 packs use a flagged one-sample slow baseline.)
 
@@ -88,7 +89,7 @@ Honest read:
 
 ### One vs four on the held-out packs + multi-seed (15 Dec 2026)
 
-One arm = 1 strategy / 1 model (glm-join). Four arm = 4 strategies /
+Historical: one arm = 1 strategy / 1 model (glm-join). Four arm = 4 strategies /
 2 models. Arms made **independent** model calls (the one arm's call is not
 reused inside four), arm order alternated per pack, **one trial per pack**
 — descriptive only, no significance claim. Receipts:
@@ -193,8 +194,7 @@ packs, and still not a proof of equivalence.
 Built for the Fireworks Ultra-fast Buildathon (Indie, open-only).
 Development used Codex routed through **Fireworks Nexus** (verified
 end-to-end on the DeepSeek-V4.1-Flash ultrafast model), and the product
-itself races two open models on Fireworks — GLM-5.3-Flash and
-DeepSeek-V4.1-Flash, two prompting strategies each (four strategies,
+itself races four strategies via the Nexus router, served model reported per racer (historical 15 Dec races used GLM-5.3-Flash and DeepSeek-V4.1-Flash;
 **not** four models). Nexus Analytics/Savings dashboard screenshots are
 submitted privately with the entry, per the rules. My favorite feature
 about Fireworks Nexus is that ultra-fast open models make verified

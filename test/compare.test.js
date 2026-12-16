@@ -61,14 +61,14 @@ test('compareArms: tie band, four-faster, only-winner, neither', () => {
   assert.match(agg.matchBasis, /not a proof/);
 });
 
-test('race receipt: 4 strategies / 2 models, matched + speedup basis fields', async () => {
+test('race receipt: 4 strategies via Nexus router, matched + speedup basis fields', async () => {
   const pack = getPack('function-where');
   const receipt = await runRace({
     packId: pack.id, hiddenDb: db,
     call: async () => ({ sql: pack.referenceSql, latencyMs: 5, generationLatencyMs: 5, usage: null, servedModel: 'x' }),
   });
   assert.equal(receipt.strategies, 4);
-  assert.equal(receipt.modelCount, 2);
+  assert.equal(receipt.route, 'nexus-router'); assert.ok(receipt.modelCount >= 1);
   assert.equal(RACERS.length, 4);
   assert.equal(typeof receipt.singleSampleBaseline, 'boolean');
   assert.match(receipt.speedupBasis, /generation latency.*NOT included/);

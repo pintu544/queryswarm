@@ -2,7 +2,7 @@
   "name": "queryswarm",
   "version": "0.1.0",
   "private": true,
-  "description": "Four SQL rewrite strategies across two models, matched on hidden-seed SQLite test data",
+  "description": "Four SQL rewrite strategies via Nexus router, matched on hidden-seed SQLite test data",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"

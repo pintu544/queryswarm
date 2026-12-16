@@ -20,7 +20,7 @@ const receipts = [];
 for (const packId of packs) {
   const r = await runRace({ packId, hiddenDb: db });
   receipts.push(r);
-  // Four strategies across two models. sqlExecutionSpeedup excludes
+  // Four strategies via Nexus router. sqlExecutionSpeedup excludes
   // generationLatencyMs. Matched = on hidden-seed test data, not proven
   // equivalent. singleSampleBaseline flags a one-sample slow denominator.
   console.log(JSON.stringify({

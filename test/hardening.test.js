@@ -113,7 +113,7 @@ test('custom race on uploaded-style DB: wrong rewrite loses, matched wins', asyn
     uploaded: true,
   });
   const fakeCall = async (racer) => ({
-    sql: racer.id === 'glm-join'
+    sql: racer.id === 'join'
       ? 'SELECT grp, COUNT(*) AS n FROM t WHERE grp <> \'c\' GROUP BY grp' // wrong rows
       : 'SELECT grp, COUNT(id) AS n FROM t GROUP BY grp',
     latencyMs: 5, generationLatencyMs: 5, usage: null, servedModel: racer.model,
@@ -122,7 +122,7 @@ test('custom race on uploaded-style DB: wrong rewrite loses, matched wins', asyn
     pack, dbFile: file, call: fakeCall,
     matchBasisShort: 'rows matched on your uploaded database',
   });
-  const wrong = result.results.find((r) => r.racer === 'glm-join');
+  const wrong = result.results.find((r) => r.racer === 'join');
   assert.equal(wrong.status, 'wrong_rows');
   assert.equal(wrong.matchedOnTestData, false);
   assert.ok(result.results.filter((r) => r.status === 'correct').length >= 3);

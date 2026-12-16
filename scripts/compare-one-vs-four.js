@@ -11,8 +11,8 @@ import { join } from 'node:path';
 /**
  * One-vs-four comparison on the held-out packs + multi-seed winner check.
  *
- * One arm  = 1 strategy / 1 model  (glm-join alone, the UI "1 strategy" arm)
- * Four arm = 4 strategies / 2 models (GLM-5.3-Flash x2, DeepSeek-V4.1-Flash x2)
+ * One arm = 1 strategy via router (join alone)
+ * Four arm = 4 strategies via Nexus router
  * Arms make independent model calls (one's call is not reused in four),
  * arm order alternates per pack, one trial per pack: descriptive, not a
  * significance claim. Speedup is SQL execution only; generation latency is
@@ -119,10 +119,10 @@ const multiSeedSummary = noMultiSeed
   : summarizeMultiSeed(winnerEntries);
 const receipt = {
   at: new Date().toISOString(),
-  experiment: allPacks ? 'one-vs-four on ALL 12 packs (single-model baseline vs four-strategy race)' : 'one-vs-four on held-out packs + multi-seed winner check',
+  experiment: allPacks ? 'one-vs-four on ALL 12 packs (one-strategy vs four-strategy router race)' : 'one-vs-four on held-out packs + multi-seed winner check',
   methodology: {
-    oneArm: '1 strategy / 1 model (glm-join, GLM-5.3-Flash), independent call',
-    fourArm: '4 strategies / 2 models (GLM-5.3-Flash x2 strategies, DeepSeek-V4.1-Flash x2 strategies), parallel independent calls',
+    oneArm: '1 strategy via Nexus router (join), independent call',
+    fourArm: '4 strategies via Nexus router, parallel independent calls, served model per racer',
     packs: allPacks ? 'all 12 packs (8 visible + 4 held out)' : 'held-out packs only (held out of the UI/demo rotation)',
     trialsPerPack: 1,
     armOrder: 'alternates per pack',
